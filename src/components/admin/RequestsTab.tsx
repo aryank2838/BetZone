@@ -454,12 +454,14 @@ export function UpiTotals({ filter, refreshKey, onSelect }: {
   onSelect: (upi: string) => void;
 }) {
   const { formatNumber, formatDate } = useFormat();
+  const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<UpiTotal[] | null>(null);
   const [error, setError] = useState(false);
   const [applied, setApplied] = useState({ from: filter.from, to: filter.to });
   useEffect(() => { setApplied({ from: filter.from, to: filter.to }); }, [refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if (!open) return undefined;
     let active = true;
     void (async () => {
       const { data, error: rpcError } = await supabase.rpc('admin_deposits_by_upi', {
@@ -471,16 +473,31 @@ export function UpiTotals({ filter, refreshKey, onSelect }: {
       setRows(rpcError ? null : ((data as UpiTotal[]) ?? []));
     })();
     return () => { active = false; };
-  }, [applied, refreshKey]);
+  }, [open, applied, refreshKey]);
 
-  if (error) return <p className="mb-3 text-xs text-rose-300">Couldn't load deposits by UPI ID.</p>;
-  if (rows && rows.length === 0) return null;
   const selected = filter.search.trim().toLowerCase();
+  if (!open) {
+    return (
+      <Button variant="secondary" fullWidth className="mb-3" onClick={() => setOpen(true)} aria-expanded={false}>
+        Deposits by UPI ID
+      </Button>
+    );
+  }
   return (
     <div className="mb-3 rounded-card border border-surface-border bg-surface/60 p-4">
-      <p className="text-sm font-semibold text-ink-soft">Deposits by UPI ID</p>
+      <button
+        type="button"
+        onClick={() => setOpen(false)}
+        aria-expanded
+        className="flex min-h-tap w-full items-center justify-between gap-2 text-left text-sm font-semibold text-ink-soft"
+      >
+        Deposits by UPI ID
+        <span className="text-xs font-normal text-ink-muted">Hide</span>
+      </button>
       <p className="text-xs text-ink-muted">Same dates as above. Tap a UPI ID to see only its deposits.</p>
-      {!rows ? <p className="mt-2 text-sm text-ink-muted">…</p> : (
+      {error ? <p className="mt-2 text-xs text-rose-300">Couldn't load deposits by UPI ID.</p>
+        : !rows ? <p className="mt-2 text-sm text-ink-muted">…</p>
+        : rows.length === 0 ? <p className="mt-2 text-sm text-ink-muted">No deposits in this date range.</p> : (
         <ul className="mt-2 divide-y divide-surface-border">
           {rows.map((row) => {
             const active = !!row.upi && selected === row.upi.toLowerCase();

@@ -25,6 +25,10 @@ describe('deposits by UPI ID', () => {
     const onSelect = vi.fn();
     render(<UpiTotals filter={filter} refreshKey={1} onSelect={onSelect} />);
 
+    // Closed at first: just a button, nothing loaded yet.
+    expect(rpcMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Deposits by UPI ID' }));
+
     expect(await screen.findByText('shop@okaxis')).toBeInTheDocument();
     expect(rpcMock).toHaveBeenCalledWith('admin_deposits_by_upi', { p_from: '2026-11-01', p_to: '2026-11-30' });
     expect(screen.getByText('₹25,000')).toBeInTheDocument();
