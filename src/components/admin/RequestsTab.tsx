@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Check, Clock, Copy, ImageIcon, Plus, Search, User, Wallet } from 'lucide-react';
+import { Clock, ImageIcon, Plus, Search, User, Wallet } from 'lucide-react';
+import CopyButton from './CopyButton';
 import { ListSkeleton } from '@/components/Skeleton';
 import { useFormat } from '@/i18n/useFormat';
 import { supabase } from '@/lib/supabase';
@@ -8,7 +9,6 @@ import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
 import Alert from '@/components/ui/Alert';
 import { SectionTitle } from '@/components/ui/Card';
-import { useToast } from '@/components/ui/toastContext';
 
 export interface AdminListFilter {
   status: string;
@@ -42,6 +42,8 @@ export interface AddFundsRequest {
   processed_at: string | null;
   reject_reason: string | null;
   user_name: string;
+  /** Our UPI ID the player was shown when they sent the request (null = not recorded). */
+  paid_to_upi?: string | null;
 }
 
 interface RequestsTabProps {
@@ -114,6 +116,18 @@ export default function RequestsTab(props: RequestsTabProps) {
     [sortedAddFunds],
   );
   const thumbnails = useScreenshotThumbnails(thumbnailPaths);
+  // Tapping a UPI ID in the breakdown puts it in the search box; the list is
+  // reloaded once the parent has the new filter, so the load uses it.
+  const [searchAfterChange, setSearchAfterChange] = useState(false);
+  useEffect(() => {
+    if (!searchAfterChange) return;
+    setSearchAfterChange(false);
+    onSearch('addFunds');
+  }, [searchAfterChange, addFundsFilter.search]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showUpi = (upi: string) => {
+    onAddFundsFilterChange({ ...addFundsFilter, search: upi, status: '' });
+    setSearchAfterChange(true);
+  };
   const pendingAddFunds = addFundsRequests.filter((request) => request.status === 'pending').length;
   const pendingWithdrawals = withdrawals.filter((request) => request.status === 'pending').length;
 
@@ -137,6 +151,7 @@ export default function RequestsTab(props: RequestsTabProps) {
         </SectionTitle>
         <RequestFilters filter={addFundsFilter} onChange={onAddFundsFilterChange} onSearch={() => onSearch('addFunds')} searchPlaceholder="Search name or UTR" />
         <RangeTotals kind="add_funds" filter={addFundsFilter} refreshKey={addFundsRequests} />
+        <UpiTotals filter={addFundsFilter} refreshKey={addFundsRequests} onSelect={showUpi} />
         {loading ? <ListSkeleton rows={3} /> : sortedAddFunds.length === 0 ? (
           <Empty icon={<Plus className="mx-auto mb-2 h-5 w-5 text-ink-muted" />} text="No add-money requests match these filters." />
         ) : (
@@ -170,6 +185,9 @@ export default function RequestsTab(props: RequestsTabProps) {
                         <span className="break-all">UTR <span className="font-mono text-ink-strong">{request.payment_ref}</span></span>
                         <CopyButton value={request.payment_ref} label="UTR" />
                       </div>
+                      <p className="break-all text-xs text-ink-muted">
+                        Paid to <span className="font-mono text-ink-soft">{request.paid_to_upi || 'not recorded'}</span>
+                      </p>
                       <RequestMeta request={request} now={now} />
                       {screenshotRemoved
                         ? <p className="text-xs text-ink-muted">Screenshot deleted 30 days after this request was settled</p>
@@ -315,32 +333,6 @@ function ProcessedStatus({ status, reason }: { status: string; reason: string | 
   );
 }
 
-function CopyButton({ value, label }: { value: string; label: string }) {
-  const toast = useToast();
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      toast.show(`Copied ${label}`, 'success');
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      toast.show(`Couldn't copy ${label}. Select it and copy manually.`, 'error');
-    }
-  };
-  return (
-    <button
-      type="button"
-      onClick={() => { void copy(); }}
-      aria-label={`Copy ${label}`}
-      className="tap-target shrink-0 gap-1 rounded-control border border-surface-strong px-3 text-xs font-semibold text-ink-soft hover:bg-surface-raised"
-    >
-      {copied ? <Check className="h-4 w-4 text-brand-400" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-      {copied ? 'Copied' : 'Copy'}
-    </button>
-  );
-}
-
 function RequestFilters({ filter, onChange, onSearch, searchPlaceholder }: {
   filter: AdminListFilter;
   onChange: (filter: AdminListFilter) => void;
@@ -435,6 +427,96 @@ function RangeTotals({ kind, filter, refreshKey }: {
           <span>Pending ₹{formatNumber(totals.pending_amount)} ({totals.pending_count})</span>
           <span>Rejected ₹{formatNumber(totals.rejected_amount)} ({totals.rejected_count})</span>
         </p>
+      )}
+    </div>
+  );
+}
+
+export interface UpiTotal {
+  upi: string | null;
+  approved_amount: number;
+  approved_count: number;
+  pending_amount: number;
+  pending_count: number;
+  rejected_amount: number;
+  rejected_count: number;
+  last_deposit_at: string | null;
+}
+
+/**
+ * Deposits split by the UPI ID they were paid to, for the date range of the
+ * list (the search box is ignored, so every UPI ID shows). Tapping a UPI ID
+ * filters the list and the totals above to that UPI ID.
+ */
+export function UpiTotals({ filter, refreshKey, onSelect }: {
+  filter: AdminListFilter;
+  refreshKey: unknown;
+  onSelect: (upi: string) => void;
+}) {
+  const { formatNumber, formatDate } = useFormat();
+  const [rows, setRows] = useState<UpiTotal[] | null>(null);
+  const [error, setError] = useState(false);
+  const [applied, setApplied] = useState({ from: filter.from, to: filter.to });
+  useEffect(() => { setApplied({ from: filter.from, to: filter.to }); }, [refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const { data, error: rpcError } = await supabase.rpc('admin_deposits_by_upi', {
+        p_from: applied.from || null,
+        p_to: applied.to || null,
+      });
+      if (!active) return;
+      setError(!!rpcError);
+      setRows(rpcError ? null : ((data as UpiTotal[]) ?? []));
+    })();
+    return () => { active = false; };
+  }, [applied, refreshKey]);
+
+  if (error) return <p className="mb-3 text-xs text-rose-300">Couldn't load deposits by UPI ID.</p>;
+  if (rows && rows.length === 0) return null;
+  const selected = filter.search.trim().toLowerCase();
+  return (
+    <div className="mb-3 rounded-card border border-surface-border bg-surface/60 p-4">
+      <p className="text-sm font-semibold text-ink-soft">Deposits by UPI ID</p>
+      <p className="text-xs text-ink-muted">Same dates as above. Tap a UPI ID to see only its deposits.</p>
+      {!rows ? <p className="mt-2 text-sm text-ink-muted">…</p> : (
+        <ul className="mt-2 divide-y divide-surface-border">
+          {rows.map((row) => {
+            const active = !!row.upi && selected === row.upi.toLowerCase();
+            const body = (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className={`block break-all font-mono text-sm ${active ? 'text-brand-400' : 'text-ink-strong'}`}>
+                    {row.upi ?? 'Not recorded (older deposits)'}
+                  </span>
+                  <span className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-ink-muted">
+                    <span>{row.approved_count} approved</span>
+                    {row.pending_count > 0 && <span>Pending ₹{formatNumber(row.pending_amount)} ({row.pending_count})</span>}
+                    {row.rejected_count > 0 && <span>Rejected ₹{formatNumber(row.rejected_amount)} ({row.rejected_count})</span>}
+                    {row.last_deposit_at && <span>Last {formatDate(row.last_deposit_at, { dateStyle: 'medium' })}</span>}
+                  </span>
+                </span>
+                <span className="shrink-0 text-lg font-bold text-brand-400">₹{formatNumber(row.approved_amount)}</span>
+              </>
+            );
+            return (
+              <li key={row.upi ?? 'none'}>
+                {row.upi ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelect(row.upi!)}
+                    aria-label={`Show deposits paid to ${row.upi}`}
+                    aria-pressed={active}
+                    className="flex min-h-tap w-full items-center gap-3 py-2 text-left hover:bg-surface-raised/50"
+                  >
+                    {body}
+                  </button>
+                ) : <div className="flex min-h-tap items-center gap-3 py-2">{body}</div>}
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

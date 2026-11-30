@@ -52,6 +52,16 @@ describe('admin partners tab', () => {
     await waitFor(() => expect(rpcMock).toHaveBeenCalledWith('admin_mark_partner_week_paid', { p_week_id: 'w-1', p_utr: '412345678901' }));
   });
 
+  it('copies the partner payout UPI ID', async () => {
+    rpcMock.mockImplementation(() => Promise.resolve({ data: [partner], error: null }));
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<PartnersTab />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy UPI ID' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('rahul@okaxis'));
+  });
+
   it('will not remove a partner who is still owed money', async () => {
     rpcMock.mockImplementation(() => Promise.resolve({ data: [partner], error: null }));
     const confirmSpy = vi.spyOn(window, 'confirm');

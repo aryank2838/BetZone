@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
 import { Card, SectionTitle } from '@/components/ui/Card';
 import { ListSkeleton } from '@/components/Skeleton';
+import CopyButton from './CopyButton';
 import { useFormat } from '@/i18n/useFormat';
 
 export interface AdminPartner {
@@ -253,7 +254,12 @@ export default function PartnersTab() {
                   {partner.due_total > 0 && <Badge tone="warning">Owe {rupees(partner.due_total)}</Badge>}
                 </p>
                 <p className="truncate text-xs text-ink-muted">{partner.email} · code {partner.code} · {formatNumber(partner.player_count)} players</p>
-                <p className="text-xs text-ink-muted">Payout UPI: {partner.payout_upi ? <span className="text-ink-soft">{partner.payout_upi}</span> : <span className="text-amber-300">not set yet</span>}</p>
+                {partner.payout_upi ? (
+                  <div className="mt-1 flex items-center gap-2">
+                    <p className="min-w-0 break-all text-xs text-ink-muted">Payout UPI: <span className="font-mono text-ink-soft">{partner.payout_upi}</span></p>
+                    <CopyButton value={partner.payout_upi} label="UPI ID" />
+                  </div>
+                ) : <p className="text-xs text-ink-muted">Payout UPI: <span className="text-amber-300">not set yet</span></p>}
               </div>
             </div>
 
