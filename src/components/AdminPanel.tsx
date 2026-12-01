@@ -29,6 +29,7 @@ import Alert from '@/components/ui/Alert';
 import { Card } from '@/components/ui/Card';
 import { useAdminAlerts } from '@/lib/adminAlertsContext';
 import AdminPushSetup from '@/components/admin/AdminPushSetup';
+import AutoResultsCard from '@/components/admin/AutoResultsCard';
 import { LockedResultCard, PostedResultCard } from '@/components/admin/PostedResult';
 import { phaseState, type RoundResult } from '@/components/admin/resultPhase';
 import { formatClockTime } from '@/lib/countdown';
@@ -521,6 +522,14 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
     if (tab === 'results') loadExposure(game, roundDate);
   }, [tab, game, roundDate]);
 
+  // A result was posted automatically: show it like one posted by hand.
+  const onAutoPosted = useCallback(() => {
+    void loadLatest(game);
+    void loadStats();
+    void loadRoundResult(game, roundDate);
+    void loadExposure(game, roundDate);
+  }, [game, roundDate, loadRoundResult, loadStats]);
+
   useEffect(() => {
     if (tab !== 'results' || !roundDate) return;
     setRoundResult(undefined);
@@ -878,6 +887,8 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
                 <input type="date" value={roundDate} onChange={(e) => setRoundDate(e.target.value)} className={`mt-1 ${fieldClass}`} />
               </label>
             </div>
+
+            {roundDate && <AutoResultsCard game={game} roundDate={roundDate} onPosted={onAutoPosted} />}
 
             {latestResult && (
               <Card>

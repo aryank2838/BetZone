@@ -16,7 +16,11 @@ export type PushKind =
   | 'admin_waiting'
   | 'admin_test'
   // Nightly summary: amount = total staked, reason = 'p=<paid>;d=<deposits>;w=<withdrawals>;n=<new players>'.
-  | 'admin_daily_summary';
+  | 'admin_daily_summary'
+  // Automatic Matka results: reason is e.g. 'Kalyan open 500-5' (posted) or
+  // 'Kalyan open: the two sites show different results' (needs the admin).
+  | 'admin_result_auto'
+  | 'admin_result_check';
 
 export type PushLanguage = 'en' | 'hi' | 'mr';
 
@@ -84,6 +88,8 @@ const TEXT: Record<PushLanguage, Record<PushKind, Template>> = {
       title: 'Day summary · {result}',
       body: 'Bets ₹{amount} · Paid ₹{paid} · Added ₹{deposits} · Withdrawn ₹{withdrawals} · {players} new players',
     },
+    admin_result_auto: { title: 'Result posted automatically ✅', body: 'A result was posted.', bodyWithReason: '{reason} posted and paid. Tap to check.' },
+    admin_result_check: { title: 'Result needs you', body: 'Post the result by hand.', bodyWithReason: '{reason}. Post it by hand in Results.' },
   },
   hi: {
     deposit_approved: { title: 'पैसे जुड़ गए', body: '₹{amount} आपके BetZone बैलेंस में जुड़ गए हैं।' },
@@ -129,6 +135,8 @@ const TEXT: Record<PushLanguage, Record<PushKind, Template>> = {
       title: 'दिन का हिसाब · {result}',
       body: 'बेट ₹{amount} · जीत में दिए ₹{paid} · जमा ₹{deposits} · निकासी ₹{withdrawals} · {players} नए प्लेयर',
     },
+    admin_result_auto: { title: 'रिज़ल्ट अपने आप डल गया ✅', body: 'एक रिज़ल्ट डल गया।', bodyWithReason: '{reason} डल गया और पेमेंट हो गया। देखने के लिए टैप करें।' },
+    admin_result_check: { title: 'रिज़ल्ट आपको डालना है', body: 'रिज़ल्ट खुद डालें।', bodyWithReason: '{reason}। Results में खुद डालें।' },
   },
   mr: {
     deposit_approved: { title: 'पैसे जोडले गेले', body: '₹{amount} तुमच्या BetZone बॅलन्समध्ये जोडले गेले आहेत.' },
@@ -174,6 +182,8 @@ const TEXT: Record<PushLanguage, Record<PushKind, Template>> = {
       title: 'दिवसाचा हिशोब · {result}',
       body: 'बेट ₹{amount} · जिंकलेले दिले ₹{paid} · जमा ₹{deposits} · काढले ₹{withdrawals} · {players} नवे प्लेयर',
     },
+    admin_result_auto: { title: 'रिझल्ट आपोआप टाकला ✅', body: 'एक रिझल्ट टाकला.', bodyWithReason: '{reason} टाकला आणि पेमेंट झाले. पाहण्यासाठी टॅप करा.' },
+    admin_result_check: { title: 'रिझल्ट तुम्हाला टाकायचा आहे', body: 'रिझल्ट स्वतः टाका.', bodyWithReason: '{reason}. Results मध्ये स्वतः टाका.' },
   },
 };
 
@@ -190,6 +200,8 @@ const URLS: Record<PushKind, string> = {
   admin_waiting: '/?open=admin-requests',
   admin_test: '/?open=admin-requests',
   admin_daily_summary: '/?open=admin-requests',
+  admin_result_auto: '/?open=admin-requests',
+  admin_result_check: '/?open=admin-requests',
 };
 
 /** How long a push service keeps trying to deliver, by kind. */
@@ -259,6 +271,8 @@ export function buildMessage(kind: PushKind, amount: number, reason: string | nu
   let tag: string = kind;
   if (kind === 'match_starting' && trimmedReason) tag = `${kind}:${trimmedReason}`;
   if (kind === 'admin_deposit' || kind === 'admin_withdrawal') tag = `${kind}:${trimmedReason}:${amount}`;
+  // One notification per result, so several results do not replace each other.
+  if ((kind === 'admin_result_auto' || kind === 'admin_result_check') && trimmedReason) tag = `${kind}:${trimmedReason}`;
   return { title: template.title, body, url: URLS[kind], tag };
 }
 

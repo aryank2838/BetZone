@@ -79,6 +79,17 @@ describe('push messages', () => {
     expect(buildMessage('admin_waiting', 3, '12', 'mr').tag).toBe('admin_waiting');
   });
 
+  it('builds automatic result alerts, one per result', () => {
+    const posted = buildMessage('admin_result_auto', 0, 'Kalyan open 500-5', 'en');
+    expect(posted.title).toBe('Result posted automatically ✅');
+    expect(posted.body).toBe('Kalyan open 500-5 posted and paid. Tap to check.');
+    expect(posted.tag).toBe('admin_result_auto:Kalyan open 500-5');
+    expect(buildMessage('admin_result_auto', 0, 'Kalyan close 158-4', 'en').tag).not.toBe(posted.tag);
+    expect(buildMessage('admin_result_check', 0, 'Kalyan open: the two sites show different results', 'en').body)
+      .toBe('Kalyan open: the two sites show different results. Post it by hand in Results.');
+    expect(buildMessage('admin_result_check', 0, null, 'hi').title).toBe('रिज़ल्ट आपको डालना है');
+  });
+
   it('expires reminders sooner than money and request alerts', () => {
     expect(ttlSeconds('admin_waiting')).toBe(30 * 60);
     expect(ttlSeconds('match_starting')).toBe(30 * 60);
