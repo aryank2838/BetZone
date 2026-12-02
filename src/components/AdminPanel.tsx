@@ -71,6 +71,17 @@ interface PayoutResult {
   total_paid: number;
 }
 
+interface PhasePayout {
+  winners: number;
+  total_paid: number;
+}
+
+/** From admin_round_payouts: what each phase of a round has paid out. */
+interface RoundPayouts {
+  open: PhasePayout;
+  close: PhasePayout;
+}
+
 interface ExposureNumber {
   bet_type: BetType;
   number: string;
@@ -386,14 +397,21 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
   // The posted result for the chosen game and round date: decides whether the
   // open/close forms show, or the posted result in their place.
   const [roundResult, setRoundResult] = useState<RoundResult | null | undefined>(undefined);
+  // Payouts already made for this round, however the result was posted
+  // (by hand or by the automatic job).
+  const [roundPayouts, setRoundPayouts] = useState<RoundPayouts | null>(null);
   const roundRequest = useRef(0);
   const loadRoundResult = useCallback(async (g: Game, date: string) => {
     const current = ++roundRequest.current;
-    const { data, error } = await supabase.rpc('get_result_history', { p_game: g, p_limit: 100, p_offset: 0 });
+    const [history, payouts] = await Promise.all([
+      supabase.rpc('get_result_history', { p_game: g, p_limit: 100, p_offset: 0 }),
+      supabase.rpc('admin_round_payouts', { p_game: g, p_round_date: date }),
+    ]);
     if (current !== roundRequest.current) return;
     // If this fails, the forms still show; the server refuses a second post.
-    const rows = error ? [] : (data as RoundResult[] | null) ?? [];
+    const rows = history.error ? [] : (history.data as RoundResult[] | null) ?? [];
     setRoundResult(rows.find((row) => row.round_date === date) ?? null);
+    setRoundPayouts(payouts.error ? null : (payouts.data as RoundPayouts | null));
   }, []);
 
   const loadExposure = async (g: Game, date: string) => {
@@ -540,6 +558,7 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
   useEffect(() => {
     if (tab !== 'results' || !roundDate) return;
     setRoundResult(undefined);
+    setRoundPayouts(null);
     setPayoutResult(null);
     void loadRoundResult(game, roundDate);
   }, [tab, game, roundDate, loadRoundResult]);
@@ -752,6 +771,11 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
     }
     if (state === 'posted' && roundResult) {
       const sameRound = latestResult?.round_date === roundDate ? latestResult : null;
+      const paid = sameRound ? (phase === 'open' ? sameRound.open_processed : sameRound.close_processed) : null;
+      const freshPayout = payoutResult && payoutResult.status === 'processed' && payoutResult.phase === phase ? payoutResult : null;
+      // Payouts run with the post, so a posted result is normally paid; skip
+      // the stored totals only when we know this phase is not paid yet.
+      const storedPayout = paid !== false && roundPayouts ? roundPayouts[phase] : null;
       return (
         <PostedResultCard
           phase={phase}
@@ -759,9 +783,9 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
           dateLabel={dateLabel}
           patti={phase === 'open' ? roundResult.open_patti : roundResult.close_patti}
           digit={(phase === 'open' ? roundResult.open_digit : roundResult.close_digit) ?? ''}
-          paid={sameRound ? (phase === 'open' ? sameRound.open_processed : sameRound.close_processed) : null}
+          paid={paid}
           postedAt={sameRound ? (phase === 'open' ? sameRound.open_posted_at : sameRound.close_posted_at) : null}
-          payout={payoutResult && payoutResult.status === 'processed' && payoutResult.phase === phase ? payoutResult : null}
+          payout={freshPayout ?? storedPayout}
         />
       );
     }
