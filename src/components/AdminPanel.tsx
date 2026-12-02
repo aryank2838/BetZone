@@ -206,6 +206,9 @@ const MORE_TABS: Array<{ id: Tab; label: string; icon: typeof BarChart3 }> = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
+/** Screens only the owner can use; staff admins do not see them. */
+const OWNER_TABS: ReadonlySet<Tab> = new Set<Tab>(['sports', 'settings']);
+
 const groupOf = (tab: Tab): Group => (tab === 'requests' || tab === 'results' || tab === 'users' ? tab : 'more');
 
 export default function AdminPanel({ onBack, initialTab = 'requests', initialGame }: AdminPanelProps) {
@@ -285,6 +288,10 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
   const [adjusting, setAdjusting] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<AdminConfirmation | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+  // The owner can do everything; other admins (staff) cannot change users,
+  // settings, partners or sports. The database enforces this; here we only
+  // hide what staff cannot use.
+  const [isOwner, setIsOwner] = useState(false);
   const [openedScreenshots, setOpenedScreenshots] = useState<Set<string>>(() => new Set());
   const cancelConfirm = useCallback(() => setPendingConfirm(null), []);
 
@@ -536,6 +543,12 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
     setPayoutResult(null);
     void loadRoundResult(game, roundDate);
   }, [tab, game, roundDate, loadRoundResult]);
+
+  useEffect(() => {
+    let active = true;
+    void supabase.rpc('is_current_user_owner').then(({ data }) => { if (active) setIsOwner(data === true); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (tab === 'users') loadUsers(userSearch);
@@ -833,7 +846,7 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
       <main className="mx-auto max-w-2xl space-y-6 px-4 py-6 sm:px-5">
         {activeGroup === 'more' && (
           <div className="flex flex-wrap gap-2" aria-label="More admin screens">
-            {MORE_TABS.map((item) => {
+            {MORE_TABS.filter((item) => isOwner || !OWNER_TABS.has(item.id)).map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
               return (
@@ -888,7 +901,7 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
               </label>
             </div>
 
-            {roundDate && <AutoResultsCard game={game} roundDate={roundDate} onPosted={onAutoPosted} />}
+            {roundDate && <AutoResultsCard game={game} roundDate={roundDate} onPosted={onAutoPosted} canToggle={isOwner} />}
 
             {latestResult && (
               <Card>
@@ -1017,6 +1030,7 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
             onAdjust={(user, type) => { setAdjustTarget({ user, type }); setAdjustDelta(''); setAdjustReason(''); }}
             onToggleBan={(user) => setPendingConfirm({ kind: 'toggle_ban', user })}
             onSetAdmin={(user, isAdmin) => setPendingConfirm({ kind: 'set_admin', user, isAdmin })}
+            canManage={isOwner}
           />
         )}
 
@@ -1033,7 +1047,7 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
         )}
 
         {/* Settings tab */}
-        {tab === 'settings' && (
+        {tab === 'settings' && isOwner && (
           <SettingsTab
             upiId={settingsUpiId}
             merchantName={settingsMerchantName}
@@ -1056,19 +1070,19 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
             onSave={(key, value) => { void handleSaveSetting(key, value); }}
           />
         )}
-        {tab === 'settings' && (
+        {tab === 'settings' && isOwner && (
           <HolidaySettings statuses={gameStatuses} onChanged={() => { void refreshGameStatuses(); }} />
         )}
         {tab === 'support' && <SupportTab />}
         {tab === 'reports' && <ReportsTab />}
-        {tab === 'sports' && <SportsTab />}
-        {tab === 'partners' && <PartnersTab />}
+        {tab === 'sports' && isOwner && <SportsTab />}
+        {tab === 'partners' && <PartnersTab canManage={isOwner} />}
       </main>
 
       {tab === 'users' && detailUser && (
         <div className="fixed inset-0 z-40 overflow-y-auto bg-surface-page p-5">
           <div className="mx-auto max-w-2xl py-4">
-            <UserDetail userId={detailUser.id} onBack={() => setDetailUser(null)} />
+            <UserDetail userId={detailUser.id} onBack={() => setDetailUser(null)} canManage={isOwner} />
           </div>
         </div>
       )}

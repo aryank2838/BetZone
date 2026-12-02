@@ -69,12 +69,24 @@ describe('AutoResultsCard', () => {
     rpcMock.mockImplementation(async (name: string) => (
       name === 'admin_auto_results_status' ? { data: { ...base, enabled: false }, error: null } : { data: null, error: null }
     ));
-    render(<AutoResultsCard game="kalyan" roundDate="2026-12-01" />);
+    render(<AutoResultsCard game="kalyan" roundDate="2026-12-01" canToggle />);
 
     fireEvent.click(await screen.findByRole('switch', { name: 'Automatic results' }));
     expect(rpcMock).not.toHaveBeenCalledWith('admin_set_app_setting', expect.anything());
     fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
     await waitFor(() => expect(rpcMock).toHaveBeenCalledWith('admin_set_app_setting', { p_key: 'auto_results', p_value: 'on' }));
+  });
+
+  it('shows the switch but does not let staff admins change it', async () => {
+    rpcMock.mockImplementation(async (name: string) => (
+      name === 'admin_auto_results_status' ? { data: { ...base, enabled: true }, error: null } : { data: null, error: null }
+    ));
+    render(<AutoResultsCard game="kalyan" roundDate="2026-12-01" />);
+
+    const toggle = await screen.findByRole('switch', { name: 'Automatic results' });
+    expect(toggle).toBeDisabled();
+    fireEvent.click(toggle);
+    expect(rpcMock).not.toHaveBeenCalledWith('admin_set_app_setting', expect.anything());
   });
 
   it('shows an error when the status cannot be loaded', async () => {

@@ -69,6 +69,7 @@ INSERT INTO function_execute_allowlist (grantee, routine_name) VALUES
   ('authenticated', 'get_sport_events'),
   ('authenticated', 'get_wallet_status'),
   ('authenticated', 'is_current_user_admin'),
+  ('authenticated', 'is_current_user_owner'),
   ('authenticated', 'is_valid_patti'),
   ('authenticated', 'is_valid_patti_combo'),
   ('authenticated', 'mark_email_verified'),

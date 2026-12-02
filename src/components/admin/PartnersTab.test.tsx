@@ -33,13 +33,17 @@ afterEach(() => {
 });
 
 describe('admin partners tab', () => {
-  it('shows what is owed and marks a week paid with its UTR', async () => {
+  it('lets a staff admin see what is owed and mark a week paid with its UTR', async () => {
     rpcMock.mockImplementation((name: string) => Promise.resolve(
       name === 'admin_list_partners' ? { data: [partner], error: null } : { data: { status: 'paid' }, error: null },
     ));
     render(<PartnersTab />);
 
     expect(await screen.findByText('Owe ₹4,000')).toBeInTheDocument();
+    // Staff cannot change partners, only pay them.
+    for (const name of ['Make partner', 'Save levels', 'Save share', 'Pause', 'Remove', 'Move']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
     expect(screen.getByText(/You owe partners ₹4,000/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Weeks/ }));
 
@@ -65,7 +69,7 @@ describe('admin partners tab', () => {
   it('will not remove a partner who is still owed money', async () => {
     rpcMock.mockImplementation(() => Promise.resolve({ data: [partner], error: null }));
     const confirmSpy = vi.spyOn(window, 'confirm');
-    render(<PartnersTab />);
+    render(<PartnersTab canManage />);
 
     await screen.findByText('Owe ₹4,000');
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
@@ -81,7 +85,7 @@ describe('admin partners tab', () => {
       name === 'admin_list_partners' ? { data: [settled], error: null } : { data: { players_untagged: 3 }, error: null },
     ));
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    render(<PartnersTab />);
+    render(<PartnersTab canManage />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('their 3 players go back to you'));
@@ -94,7 +98,7 @@ describe('admin partners tab', () => {
     rpcMock.mockImplementation((name: string) => Promise.resolve(
       name === 'admin_list_partners' ? { data: [], error: null } : { data: { tagged_players: 2 }, error: null },
     ));
-    render(<PartnersTab />);
+    render(<PartnersTab canManage />);
 
     await screen.findByText('No partners yet.');
     fireEvent.change(screen.getByLabelText("Partner's invite code or email"), { target: { value: 'RAHUL2' } });
@@ -110,7 +114,7 @@ describe('admin partners tab', () => {
         : name === 'admin_get_partner_levels' ? { data: [{ min_profit: 0, percent: 30 }, { min_profit: 1001, percent: 40 }, { min_profit: 2001, percent: 50 }], error: null }
         : { data: [], error: null },
     ));
-    render(<PartnersTab />);
+    render(<PartnersTab canManage />);
 
     expect(await screen.findByText('Levels · 50% now')).toBeInTheDocument();
     const percent = await screen.findByLabelText('Level 3 percent');

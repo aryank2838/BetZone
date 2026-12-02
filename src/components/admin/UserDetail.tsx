@@ -62,7 +62,7 @@ const when = (value: string | null) => (value ? formatDate(value, { dateStyle: '
 const statusTone = (status: string) => status === 'approved' || status === 'closed' ? 'text-emerald-400'
   : status === 'rejected' ? 'text-rose-400' : 'text-amber-300';
 
-export default function UserDetail({ userId, onBack }: { userId: string; onBack: () => void }) {
+export default function UserDetail({ userId, onBack, canManage = false }: { userId: string; onBack: () => void; canManage?: boolean }) {
   const { formatNumber } = useFormat();
   const [detail, setDetail] = useState<UserDetailData | null>(null);
   const [error, setError] = useState('');
@@ -135,7 +135,7 @@ export default function UserDetail({ userId, onBack }: { userId: string; onBack:
               ? <span className="text-emerald-300">Verified {when(detail.profile.email_verified_at)}</span>
               : <>
                 <span className="text-amber-300">Not verified (can't withdraw yet)</span>
-                <button type="button" onClick={() => setConfirmVerify(true)} className="tap-target rounded-lg border border-surface-strong px-2.5 py-1 text-xs font-semibold text-ink-strong hover:bg-surface-raised">Mark email verified</button>
+                {canManage && <button type="button" onClick={() => setConfirmVerify(true)} className="tap-target rounded-lg border border-surface-strong px-2.5 py-1 text-xs font-semibold text-ink-strong hover:bg-surface-raised">Mark email verified</button>}
               </>}
           </div>
           {verifyError && <p role="alert" className="mt-1 text-xs text-rose-300">{verifyError}</p>}

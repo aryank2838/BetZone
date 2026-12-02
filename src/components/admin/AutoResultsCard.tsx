@@ -54,11 +54,13 @@ function timeAgo(iso: string | null, now: number): string {
  * the on/off switch, what happened to the open and close result, and when
  * each site was last read. Refreshes every minute.
  */
-export default function AutoResultsCard({ game, roundDate, onPosted }: {
+export default function AutoResultsCard({ game, roundDate, onPosted, canToggle = false }: {
   game: string;
   roundDate: string;
   /** Called when a result was posted automatically since the last refresh. */
   onPosted?: () => void;
+  /** Only the owner may turn automatic results on or off. */
+  canToggle?: boolean;
 }) {
   const [status, setStatus] = useState<AutoResultsStatus | null>(null);
   const [error, setError] = useState<{ message: string; raw?: string } | null>(null);
@@ -127,7 +129,8 @@ export default function AutoResultsCard({ game, roundDate, onPosted }: {
               role="switch"
               aria-checked={status.enabled}
               aria-label="Automatic results"
-              disabled={saving}
+              disabled={saving || !canToggle}
+              title={canToggle ? undefined : 'Only the owner can change this'}
               onClick={() => (status.enabled ? void save(false) : setConfirmOn(true))}
               className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-40 ${status.enabled ? 'bg-emerald-600' : 'bg-surface-strong'}`}
             >

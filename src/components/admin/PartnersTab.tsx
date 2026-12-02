@@ -30,7 +30,11 @@ export interface AdminPartner {
 const INPUT = 'w-full rounded-control border border-surface-strong bg-surface-raised px-3 py-2.5 text-sm text-ink-strong focus:border-brand-400 focus:outline-none';
 const LOCALE = 'en-IN';
 
-export default function PartnersTab() {
+/**
+ * canManage: the owner can add, change, pause and remove partners and move
+ * players. Staff admins only see partners and pay them (mark weeks paid).
+ */
+export default function PartnersTab({ canManage = false }: { canManage?: boolean }) {
   const { formatNumber, formatDate } = useFormat();
   const [partners, setPartners] = useState<AdminPartner[]>([]);
   const [loading, setLoading] = useState(true);
@@ -173,6 +177,7 @@ export default function PartnersTab() {
       {notice && <Alert tone={notice.kind === 'ok' ? 'success' : 'error'}>{notice.text}</Alert>}
       {totalDue > 0 && <Alert tone="warning">You owe partners {rupees(totalDue)} for finished weeks. Pay their UPI, then mark each week paid below.</Alert>}
 
+      {canManage && (<>
       <Card className="space-y-3">
         <SectionTitle icon={<TrendingUp className="h-4 w-4" aria-hidden="true" />}>Share levels</SectionTitle>
         <p className="text-xs text-ink-muted">A partner's percent each week is set by that week's profit (net + carried loss). The whole week is paid at the level reached. Partners with a fixed percent ignore this. Changes apply from this week.</p>
@@ -236,6 +241,7 @@ export default function PartnersTab() {
           <Button loading={busy === 'add'} disabled={busy !== null} onClick={() => void addPartner()}>Make partner</Button>
         </div>
       </Card>
+      </>)}
 
       {loading && partners.length === 0 ? <ListSkeleton rows={2} /> : partners.length === 0 ? (
         <p className="rounded-card border border-dashed border-surface-strong px-4 py-6 text-center text-sm text-ink-muted">No partners yet.</p>
@@ -271,6 +277,7 @@ export default function PartnersTab() {
             </dl>
 
             <div className="flex flex-wrap items-center gap-2">
+              {canManage && (<>
               <label className="relative w-24">
                 <span className="sr-only">Fixed share percent for {partner.name} (empty uses the levels)</span>
                 <input
@@ -286,6 +293,7 @@ export default function PartnersTab() {
                 ? <Button variant="ghost" loading={busy === `pause-${partner.user_id}`} disabled={busy !== null} onClick={() => pause(partner)}>Pause</Button>
                 : <Button variant="secondary" disabled={busy !== null} onClick={() => resume(partner)}>Turn back on</Button>}
               <Button variant="ghost" className="text-rose-300 hover:text-rose-200" loading={busy === `remove-${partner.user_id}`} disabled={busy !== null} onClick={() => remove(partner)}>Remove</Button>
+              </>)}
               <button
                 type="button"
                 onClick={() => setOpen(expanded ? null : partner.user_id)}
@@ -336,7 +344,7 @@ export default function PartnersTab() {
         );
       })}
 
-      {partners.length > 0 && (
+      {canManage && partners.length > 0 && (
         <Card className="space-y-3">
           <SectionTitle icon={<Users className="h-4 w-4" aria-hidden="true" />}>Move a player</SectionTitle>
           <p className="text-xs text-ink-muted">Put an existing player under a partner, or take them off one. Their past weeks are not changed.</p>

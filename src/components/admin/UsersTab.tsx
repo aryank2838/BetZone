@@ -31,11 +31,13 @@ interface UsersTabProps {
   onAdjust: (user: AdminUser, type: 'points' | 'wallet') => void;
   onToggleBan: (user: AdminUser) => void;
   onSetAdmin: (user: AdminUser, isAdmin: boolean) => void;
+  /** Only the owner may change balances, bans and admin roles. */
+  canManage: boolean;
 }
 
 export default function UsersTab(props: UsersTabProps) {
   const { formatNumber, formatDate } = useFormat();
-  const { users, search, status, from, to, loading, hasMore, actionId, message, onSearchChange, onFilterChange, onSearch, onLoadMore, onViewDetail, onAdjust, onToggleBan, onSetAdmin } = props;
+  const { users, search, status, from, to, loading, hasMore, actionId, message, onSearchChange, onFilterChange, onSearch, onLoadMore, onViewDetail, onAdjust, onToggleBan, onSetAdmin, canManage } = props;
   return (
     <section className="space-y-4 animate-fade-in">
       <div className="grid grid-cols-2 gap-2">
@@ -87,6 +89,7 @@ export default function UsersTab(props: UsersTabProps) {
               </div>
               <div className="flex flex-wrap gap-2">
                 <button onClick={() => onViewDetail(user)} className="px-3 min-h-tap py-2.5 rounded-lg bg-cyan-950 text-cyan-300 text-sm font-medium hover:bg-cyan-900 transition-colors">View details</button>
+                {canManage && (<>
                 <button onClick={() => onAdjust(user, 'points')} className="px-3 min-h-tap py-2.5 rounded-lg bg-surface-raised text-ink-soft text-sm font-medium hover:bg-surface-strong transition-colors flex items-center gap-1">
                   <Coins className="w-3 h-3" /> Adjust play balance
                 </button>
@@ -100,6 +103,7 @@ export default function UsersTab(props: UsersTabProps) {
                   {actionId === user.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Ban className="w-3 h-3" />}
                   {user.is_banned ? 'Unban' : 'Ban'}
                 </button>
+                </>)}
               </div>
             </div>
           ))}
