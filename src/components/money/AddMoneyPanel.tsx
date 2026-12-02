@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { AlertCircle, Check, Copy, Loader2, Smartphone, Upload, X } from 'lucide-react';
+import { AlertCircle, Check, Copy, Loader2, Upload, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { friendlyError, rawErrorMessage } from '@/lib/errors';
@@ -32,11 +32,12 @@ function StepLabel({ step, htmlFor, children, required }: { step: number; htmlFo
 }
 
 export default function AddMoneyPanel({
-  maxAmount, firstDepositBonusAvailable = false, merchantUpiId, merchantName, selfExcludedUntil, hasPendingDeposit, approvalTimeNote, onOpenAdminSettings, onSubmitted,
+  maxAmount, firstDepositBonusAvailable = false, merchantUpiId, selfExcludedUntil, hasPendingDeposit, approvalTimeNote, onOpenAdminSettings, onSubmitted,
 }: {
   maxAmount: number;
   firstDepositBonusAvailable?: boolean;
   merchantUpiId: string;
+  /** Not shown for now: the payee name stays hidden until we have a business UPI ID. */
   merchantName: string;
   selfExcludedUntil: string | null;
   hasPendingDeposit: boolean;
@@ -81,17 +82,10 @@ export default function AddMoneyPanel({
     );
   }
 
-  const upiLink = (value: number) => {
-    const params = new URLSearchParams({ pa: merchantUpiId, pn: merchantName, am: String(value), cu: 'INR' });
-    return `upi://pay?${params.toString()}`;
-  };
-  const appLink = (value: number, app: 'phonepe' | 'gpay' | 'paytm' | 'bhim') => {
-    const query = upiLink(value).split('?')[1];
-    if (app === 'gpay') return `tez://upi/pay?${query}`;
-    if (app === 'phonepe') return `phonepe://pay?${query}`;
-    if (app === 'paytm') return `paytmmp://pay?${query}`;
-    return upiLink(value);
-  };
+  // Temporary, until we have a business UPI ID: the QR carries only the UPI ID,
+  // with no amount and no payee name, and there are no buttons that open payment
+  // apps. The player copies the UPI ID or scans, and types the amount themselves.
+  const upiQrValue = `upi://pay?${new URLSearchParams({ pa: merchantUpiId, cu: 'INR' }).toString()}`;
 
   const copyUpiId = async () => {
     try {
@@ -244,7 +238,7 @@ export default function AddMoneyPanel({
             <StepLabel step={2}>{interpolate(t('money.payStep'), { amount: formatNumber(amountValue) })}</StepLabel>
             <div className="space-y-3 rounded-control border border-brand-900 bg-brand-950/20 p-4">
               <div className="mx-auto w-fit rounded-lg bg-white p-3">
-                <QRCodeSVG value={upiLink(amountValue)} size={160} level="M" />
+                <QRCodeSVG value={upiQrValue} size={160} level="M" />
               </div>
               <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-page/60 px-3 py-2">
                 <div className="min-w-0">
@@ -257,17 +251,10 @@ export default function AddMoneyPanel({
               </div>
               <p className="flex items-center gap-2 rounded-lg border border-amber-900/50 bg-amber-950/30 px-3 py-2 text-sm text-amber-200">
                 <AlertCircle className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
-                {interpolate(t('money.payExactly'), { amount: formatNumber(amountValue), name: merchantName })}
+                {interpolate(t('money.payExactly'), { amount: formatNumber(amountValue) })}
               </p>
-              <div className="grid grid-cols-2 gap-2">
-                {([['phonepe', 'PhonePe', 'bg-violet-600/90 hover:bg-violet-500'], ['gpay', 'Google Pay', 'bg-blue-600/90 hover:bg-blue-500'], ['paytm', 'Paytm', 'bg-sky-700/90 hover:bg-sky-600'], ['bhim', t('money.otherApp'), 'bg-brand-600/90 hover:bg-brand-500']] as const).map(([app, label, color]) => (
-                  <a key={app} href={appLink(amountValue, app)} className={`flex min-h-tap items-center justify-center gap-1.5 rounded-control text-sm font-semibold text-white ${color}`}>
-                    <Smartphone className="h-4 w-4" aria-hidden="true" /> {label}
-                  </a>
-                ))}
-              </div>
               <p className="rounded-lg bg-surface-page/60 px-3 py-2 text-center text-xs text-ink-soft">
-                {interpolate(t('money.appNotOpening'), { amount: formatNumber(amountValue) })}
+                {interpolate(t('money.payManually'), { amount: formatNumber(amountValue) })}
               </p>
             </div>
           </div>
