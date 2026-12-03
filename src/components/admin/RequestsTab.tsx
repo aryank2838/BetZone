@@ -27,6 +27,8 @@ export interface WithdrawalRequest {
   processed_at: string | null;
   reject_reason: string | null;
   user_name: string;
+  /** Name of the admin who approved or rejected it (null while pending or not recorded). */
+  processed_by_name?: string | null;
 }
 
 export interface AddFundsRequest {
@@ -258,6 +260,11 @@ export default function RequestsTab(props: RequestsTabProps) {
                     onReject={() => openReject(request.id, 'withdrawal')}
                   />
                 ) : <ProcessedStatus status={request.status} reason={request.reject_reason} />}
+                {request.status !== 'pending' && request.processed_by_name && (
+                  <p className="mt-1 text-xs text-ink-muted">
+                    {request.status === 'approved' ? 'Approved' : 'Rejected'} by {request.processed_by_name}
+                  </p>
+                )}
                 {rejecting?.id === request.id && rejecting.kind === 'withdrawal' && (
                   <RejectReasonForm value={rejecting.reason} onChange={(reason) => setRejecting({ ...rejecting, reason })} onCancel={() => setRejecting(null)} onConfirm={confirmReject} disabled={processingId === request.id} />
                 )}
