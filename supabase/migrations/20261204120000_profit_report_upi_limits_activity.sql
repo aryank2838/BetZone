@@ -209,7 +209,7 @@ CREATE INDEX IF NOT EXISTS add_funds_requests_paid_to_upi_created_idx
 
 -- Each listed ID with today's (IST) pending + approved total.
 CREATE OR REPLACE FUNCTION public.deposit_upi_today()
-RETURNS TABLE (upi_id text, position integer, active boolean, daily_limit integer, today_total bigint, available boolean)
+RETURNS TABLE (upi_id text, sort_order integer, active boolean, daily_limit integer, today_total bigint, available boolean)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
@@ -254,20 +254,20 @@ BEGIN
   LIMIT 1;
 
   IF v_last IS NOT NULL THEN
-    SELECT t.position INTO v_last_position FROM public.deposit_upi_today() t WHERE lower(t.upi_id) = lower(v_last);
+    SELECT t.sort_order INTO v_last_position FROM public.deposit_upi_today() t WHERE lower(t.upi_id) = lower(v_last);
   END IF;
 
   IF v_last_position IS NOT NULL THEN
     SELECT t.upi_id INTO v_result FROM public.deposit_upi_today() t
     WHERE t.available
-    ORDER BY (t.position <= v_last_position), t.position
+    ORDER BY (t.sort_order <= v_last_position), t.sort_order
     LIMIT 1;
     RETURN v_result;
   END IF;
 
   SELECT t.upi_id INTO v_result FROM public.deposit_upi_today() t
   WHERE t.available
-  ORDER BY t.position
+  ORDER BY t.sort_order
   OFFSET (('x' || substr(md5(p_uid::text), 1, 7))::bit(28)::integer % v_available)
   LIMIT 1;
   RETURN v_result;
@@ -288,7 +288,7 @@ BEGIN
     SELECT jsonb_agg(jsonb_build_object(
       'upi_id', t.upi_id, 'active', t.active, 'daily_limit', t.daily_limit,
       'today_total', t.today_total, 'available', t.available
-    ) ORDER BY t.position)
+    ) ORDER BY t.sort_order)
     FROM public.deposit_upi_today() t
   ), '[]'::jsonb);
 END;
