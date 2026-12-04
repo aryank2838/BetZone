@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import {
-  Loader2, Trophy, Users, Wallet, BarChart3, X, ListChecks, Settings, MoreHorizontal, LifeBuoy, FileText, Handshake,
+  Loader2, Trophy, Users, Wallet, BarChart3, X, ListChecks, Settings, MoreHorizontal, LifeBuoy, FileText, Handshake, History,
 } from 'lucide-react';
 import { BET_TYPES, GAME_LABELS, isValidPatti, pattiDigit, type BetType, type Game, type GameResult } from '@/types';
 import { useGameStatus } from '@/lib/useGameStatus';
@@ -15,6 +15,8 @@ import RequestsTab, { type AddFundsRequest, type AdminListFilter, type Withdrawa
 import SupportTab from '@/components/admin/SupportTab';
 import HelpButton from '@/components/HelpButton';
 import ReportsTab from '@/components/admin/ReportsTab';
+import ProfitReport from '@/components/admin/ProfitReport';
+import ActivityTab from '@/components/admin/ActivityTab';
 import SportsTab from '@/components/admin/SportsTab';
 import PartnersTab from '@/components/admin/PartnersTab';
 import UserDetail from '@/components/admin/UserDetail';
@@ -35,7 +37,7 @@ import { phaseState, type RoundResult } from '@/components/admin/resultPhase';
 import { formatClockTime } from '@/lib/countdown';
 import { currentResultRound } from '@/lib/adminOverview';
 
-export type AdminTab = 'results' | 'requests' | 'users' | 'selections' | 'stats' | 'settings' | 'support' | 'reports' | 'sports' | 'partners';
+export type AdminTab = 'results' | 'requests' | 'users' | 'selections' | 'stats' | 'settings' | 'support' | 'reports' | 'sports' | 'partners' | 'activity';
 
 interface AdminPanelProps {
   onBack: () => void;
@@ -214,11 +216,12 @@ const MORE_TABS: Array<{ id: Tab; label: string; icon: typeof BarChart3 }> = [
   { id: 'partners', label: 'Partners', icon: Handshake },
   { id: 'sports', label: 'Sports', icon: Trophy },
   { id: 'support', label: 'Support', icon: LifeBuoy },
+  { id: 'activity', label: 'Activity', icon: History },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 /** Screens only the owner can use; staff admins do not see them. */
-const OWNER_TABS: ReadonlySet<Tab> = new Set<Tab>(['sports', 'settings']);
+const OWNER_TABS: ReadonlySet<Tab> = new Set<Tab>(['sports', 'settings', 'activity']);
 
 const groupOf = (tab: Tab): Group => (tab === 'requests' || tab === 'results' || tab === 'users' ? tab : 'more');
 
@@ -1088,7 +1091,9 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
           <HolidaySettings statuses={gameStatuses} onChanged={() => { void refreshGameStatuses(); }} />
         )}
         {tab === 'support' && <SupportTab />}
+        {tab === 'reports' && isOwner && <ProfitReport />}
         {tab === 'reports' && <ReportsTab />}
+        {tab === 'activity' && isOwner && <ActivityTab />}
         {tab === 'sports' && isOwner && <SportsTab />}
         {tab === 'partners' && <PartnersTab canManage={isOwner} />}
       </main>

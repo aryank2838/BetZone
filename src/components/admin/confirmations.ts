@@ -13,6 +13,8 @@ export type AdminConfirmation =
 export interface DepositUpi {
   upi_id: string;
   active: boolean;
+  /** Most it should receive per day (IST); null = no limit. */
+  daily_limit?: number | null;
 }
 
 export interface ConfirmationContent {
@@ -44,7 +46,7 @@ export function depositUpisConfirmation(before: DepositUpi[], after: DepositUpi[
   const removed = before.filter((old) => !after.some((item) => sameUpi(old.upi_id, item.upi_id)));
   const rows: Array<[string, string]> = after.map((item, index) => [
     `${index + 1}.`,
-    `${item.upi_id} · ${item.active ? 'On' : 'Off'}${added.includes(item) ? ' · NEW' : ''}`,
+    `${item.upi_id} · ${item.active ? 'On' : 'Off'}${item.daily_limit ? ` · limit ₹${item.daily_limit.toLocaleString('en-IN')}/day` : ''}${added.includes(item) ? ' · NEW' : ''}`,
   ]);
   if (removed.length > 0) rows.push(['Removed', removed.map((item) => item.upi_id).join(', ')]);
   return {

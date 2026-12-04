@@ -37,7 +37,7 @@ describe('DepositUpiList', () => {
     fireEvent.click(confirm);
 
     await waitFor(() => expect(rpcMock).toHaveBeenCalledWith('admin_save_deposit_upis', {
-      p_upis: [{ upi_id: 'ab@ybl', active: false }, { upi_id: 'bc@okaxis', active: true }],
+      p_upis: [{ upi_id: 'ab@ybl', active: false, daily_limit: null }, { upi_id: 'bc@okaxis', active: true, daily_limit: null }],
     }));
     expect(await screen.findByText('Deposit UPI IDs saved.')).toBeInTheDocument();
   });
@@ -65,5 +65,55 @@ describe('DepositUpiList', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save UPI IDs' }));
     expect(screen.getByRole('alert')).toHaveTextContent('At least one UPI ID must be on');
     expect(rpcMock).not.toHaveBeenCalledWith('admin_save_deposit_upis', expect.anything());
+  });
+
+  it('shows today\'s total, flags an ID at its limit, and saves a new daily limit', async () => {
+    rpcMock.mockImplementation((name: string, args?: { p_upis?: unknown }) => {
+      if (name === 'admin_list_deposit_upis') {
+        return Promise.resolve({ data: [
+          { upi_id: 'ab@ybl', active: true, daily_limit: 1000, today_total: 1200, available: false },
+          { upi_id: 'cd@okaxis', active: true, daily_limit: null, today_total: 300, available: true },
+        ], error: null });
+      }
+      if (name === 'admin_save_deposit_upis') return Promise.resolve({ data: args?.p_upis, error: null });
+      return Promise.resolve({ data: null, error: null });
+    });
+    render(<DepositUpiList />);
+    await screen.findByText('ab@ybl');
+    expect(screen.getByTestId('upi-today-0')).toHaveTextContent('Today: ₹1,200 of ₹1,000');
+    expect(screen.getByTestId('upi-today-0')).toHaveTextContent('Limit reached');
+    expect(screen.getByTestId('upi-today-1')).toHaveTextContent('Today: ₹300');
+    expect(screen.getByTestId('upi-today-1')).not.toHaveTextContent('Limit reached');
+
+    fireEvent.change(screen.getByLabelText('Daily limit for cd@okaxis'), { target: { value: '50,000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save UPI IDs' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('cd@okaxis · On · limit ₹50,000/day');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save UPI IDs' }));
+    await waitFor(() => expect(rpcMock).toHaveBeenCalledWith('admin_save_deposit_upis', {
+      p_upis: [{ upi_id: 'ab@ybl', active: true, daily_limit: 1000 }, { upi_id: 'cd@okaxis', active: true, daily_limit: 50000 }],
+    }));
+  });
+
+  it('warns when every active UPI ID has reached its limit', async () => {
+    rpcMock.mockImplementation(() => Promise.resolve({ data: [
+      { upi_id: 'ab@ybl', active: true, daily_limit: 1000, today_total: 1000, available: false },
+      { upi_id: 'cd@okaxis', active: false, daily_limit: null, today_total: 0, available: false },
+    ], error: null }));
+    render(<DepositUpiList />);
+    await screen.findByText('ab@ybl');
+    expect(screen.getByRole('alert')).toHaveTextContent("players can't add money until midnight");
+  });
+
+  it('shows a long UPI ID in full, not cut short, and previews the one being typed', async () => {
+    const long = 'aryankauthankar7-3.business.payments@okaxis';
+    mockList([{ upi_id: long, active: true }]);
+    render(<DepositUpiList />);
+    const shown = await screen.findByText(long);
+    expect(shown.className).toContain('break-all');
+    expect(shown.className).not.toContain('truncate');
+
+    fireEvent.change(screen.getByLabelText('New UPI ID'), { target: { value: '  another.long.upi.id@ybl ' } });
+    expect(screen.getByTestId('new-upi-preview')).toHaveTextContent("You're adding: another.long.upi.id@ybl");
   });
 });

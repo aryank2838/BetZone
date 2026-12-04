@@ -13,7 +13,23 @@ const inputClass = 'flex-1 min-w-0 px-3 py-2.5 rounded-lg bg-surface-raised bord
 const iconButton = 'tap-target inline-flex items-center justify-center rounded-lg p-2 text-ink-muted hover:text-ink-strong hover:bg-surface-raised disabled:opacity-30 disabled:hover:bg-transparent';
 
 const sameList = (a: DepositUpi[], b: DepositUpi[]) =>
-  a.length === b.length && a.every((item, index) => item.upi_id === b[index].upi_id && item.active === b[index].active);
+  a.length === b.length && a.every((item, index) => item.upi_id === b[index].upi_id && item.active === b[index].active
+    && (item.daily_limit ?? null) === (b[index].daily_limit ?? null));
+
+/** One row of admin_list_deposit_upis(). */
+interface DepositUpiRow extends DepositUpi {
+  today_total?: number;
+  available?: boolean;
+}
+
+const rupees = (value: number) => `₹${value.toLocaleString('en-IN')}`;
+
+function toDrafts(rows: DepositUpiRow[] | null) {
+  const list = (rows ?? []).map(({ upi_id, active, daily_limit }) => ({ upi_id, active, daily_limit: daily_limit ?? null }));
+  const today: Record<string, { total: number; available: boolean }> = {};
+  for (const row of rows ?? []) today[row.upi_id.toLowerCase()] = { total: row.today_total ?? 0, available: row.available ?? row.active };
+  return { list, today };
+}
 
 /**
  * The owner's list of UPI IDs that deposits rotate through. Each player is
@@ -28,6 +44,7 @@ export default function DepositUpiList() {
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string; raw?: string } | null>(null);
+  const [today, setToday] = useState<Record<string, { total: number; available: boolean }>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -36,9 +53,10 @@ export default function DepositUpiList() {
       const friendly = friendlyErrorDetails(error);
       setMessage({ kind: 'err', text: `Couldn't load the UPI IDs. ${friendly.message}`, raw: friendly.raw });
     } else {
-      const rows = ((data as DepositUpi[] | null) ?? []).map(({ upi_id, active }) => ({ upi_id, active }));
-      setSaved(rows);
-      setDraft(rows);
+      const { list, today: totals } = toDrafts(data as DepositUpiRow[] | null);
+      setSaved(list);
+      setDraft(list);
+      setToday(totals);
     }
     setLoading(false);
   }, []);
@@ -63,7 +81,7 @@ export default function DepositUpiList() {
       return;
     }
     setMessage(null);
-    setDraft([...draft, { upi_id: value, active: true }]);
+    setDraft([...draft, { upi_id: value, active: true, daily_limit: null }]);
     setNewUpi('');
   };
 
@@ -77,6 +95,17 @@ export default function DepositUpiList() {
     setDraft(draft.map((item, i) => (i === index ? { ...item, active: !item.active } : item)));
 
   const remove = (index: number) => setDraft(draft.filter((_, i) => i !== index));
+
+  /** Empty = no limit. Only whole rupees above 0 are kept. */
+  const setLimit = (index: number, value: string) => {
+    const digits = value.replace(/\D/g, '').slice(0, 9);
+    const limit = digits === '' || Number(digits) === 0 ? null : Number(digits);
+    setDraft(draft.map((item, i) => (i === index ? { ...item, daily_limit: limit } : item)));
+  };
+
+  // Only for saved IDs: an unsaved new ID has no deposits yet.
+  const allCapped = saved.length > 0
+    && saved.filter((item) => item.active).every((item) => today[item.upi_id.toLowerCase()]?.available === false);
 
   const askToSave = () => {
     if (draft.length === 0) {
@@ -96,9 +125,10 @@ export default function DepositUpiList() {
     try {
       const { data, error } = await supabase.rpc('admin_save_deposit_upis', { p_upis: draft });
       if (error) throw error;
-      const rows = ((data as DepositUpi[] | null) ?? []).map(({ upi_id, active }) => ({ upi_id, active }));
-      setSaved(rows);
-      setDraft(rows);
+      const { list, today: totals } = toDrafts(data as DepositUpiRow[] | null);
+      setSaved(list);
+      setDraft(list);
+      setToday(totals);
       setMessage({ kind: 'ok', text: 'Deposit UPI IDs saved.' });
     } catch (caught) {
       const friendly = friendlyErrorDetails(caught);
@@ -117,9 +147,16 @@ export default function DepositUpiList() {
         <p className="text-xs text-ink-muted mb-1.5">Deposit UPI IDs (rotation)</p>
         <p className="text-xs text-ink-muted">
           Each player gets the next ID that's on, after the one their last deposit went to, then starts again from the top.
-          New players start at a different point each. Turn an ID off to skip it (for example if it hits its daily limit).
+          New players start at a different point each. Turn an ID off to skip it.
+          With a daily limit, an ID is skipped automatically once today's deposits to it (pending + approved) reach the limit, until midnight IST.
         </p>
       </div>
+
+      {allCapped && (
+        <p role="alert" className="rounded-lg border border-rose-900 bg-rose-950/40 px-3 py-2.5 text-sm text-rose-400">
+          Every UPI ID that's on has reached its daily limit, so players can't add money until midnight IST. Raise a limit or add another UPI ID.
+        </p>
+      )}
 
       {draft.length === 0 ? (
         <p className="rounded-lg border border-rose-900 bg-rose-950/40 px-3 py-2.5 text-sm text-rose-400">
@@ -128,31 +165,65 @@ export default function DepositUpiList() {
       ) : (
         <ol className="space-y-2">
           {draft.map((item, index) => (
-            <li key={item.upi_id} className="flex items-center gap-2 rounded-lg border border-surface-border bg-surface-raised/50 px-3 py-2">
-              <span className="w-5 text-xs text-ink-muted">{index + 1}.</span>
-              <span className={`min-w-0 flex-1 truncate font-mono text-sm ${item.active ? 'text-ink-strong' : 'text-ink-muted line-through'}`}>
-                {item.upi_id}
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={item.active}
-                aria-label={`${item.upi_id} on`}
-                disabled={saving}
-                onClick={() => toggle(index)}
-                className={`relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:opacity-40 ${item.active ? 'bg-emerald-600' : 'bg-surface-strong'}`}
-              >
-                <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${item.active ? 'left-[18px]' : 'left-0.5'}`} />
-              </button>
-              <button type="button" className={iconButton} aria-label={`Move ${item.upi_id} up`} disabled={saving || index === 0} onClick={() => move(index, -1)}>
-                <ArrowUp className="h-4 w-4" />
-              </button>
-              <button type="button" className={iconButton} aria-label={`Move ${item.upi_id} down`} disabled={saving || index === draft.length - 1} onClick={() => move(index, 1)}>
-                <ArrowDown className="h-4 w-4" />
-              </button>
-              <button type="button" className={`${iconButton} hover:text-rose-400`} aria-label={`Remove ${item.upi_id}`} disabled={saving} onClick={() => remove(index)}>
-                <Trash2 className="h-4 w-4" />
-              </button>
+            <li key={item.upi_id} className="space-y-2 rounded-lg border border-surface-border bg-surface-raised/50 px-3 py-2.5">
+              {/* The full ID on its own line, wrapping if needed, so every character can be checked. */}
+              <div className="flex items-start gap-2">
+                <span className="w-5 shrink-0 pt-0.5 text-xs text-ink-muted">{index + 1}.</span>
+                <span className={`min-w-0 flex-1 break-all font-mono text-sm leading-relaxed ${item.active ? 'text-ink-strong' : 'text-ink-muted line-through'}`}>
+                  {item.upi_id}
+                </span>
+                <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${item.active ? 'bg-emerald-950/60 text-emerald-400' : 'bg-surface-strong text-ink-muted'}`}>
+                  {item.active ? 'ON' : 'OFF'}
+                </span>
+              </div>
+              {(() => {
+                const now = today[item.upi_id.toLowerCase()];
+                const capped = item.active && now?.available === false;
+                return (
+                  <p className="pl-7 text-xs text-ink-muted" data-testid={`upi-today-${index}`}>
+                    Today: <span className="font-medium text-ink-soft">{rupees(now?.total ?? 0)}</span>
+                    {item.daily_limit ? ` of ${rupees(item.daily_limit)}` : ''}
+                    {capped && <span className="ml-2 rounded bg-amber-900/50 px-1.5 py-0.5 font-semibold text-amber-300">Limit reached · skipped until midnight</span>}
+                  </p>
+                );
+              })()}
+              <div className="flex flex-wrap items-center justify-between gap-2 pl-7">
+                <label className="flex items-center gap-2 text-xs text-ink-muted">
+                  Daily limit ₹
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={item.daily_limit ?? ''}
+                    onChange={(event) => setLimit(index, event.target.value)}
+                    placeholder="No limit"
+                    aria-label={`Daily limit for ${item.upi_id}`}
+                    disabled={saving}
+                    className="w-28 rounded-lg border border-surface-strong bg-surface-raised px-2 py-1.5 text-sm text-ink-strong focus:border-emerald-400 focus:outline-none"
+                  />
+                </label>
+                <div className="flex items-center justify-end gap-1">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={item.active}
+                    aria-label={`${item.upi_id} on`}
+                    disabled={saving}
+                    onClick={() => toggle(index)}
+                    className={`relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:opacity-40 ${item.active ? 'bg-emerald-600' : 'bg-surface-strong'}`}
+                  >
+                    <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${item.active ? 'left-[18px]' : 'left-0.5'}`} />
+                  </button>
+                  <button type="button" className={iconButton} aria-label={`Move ${item.upi_id} up`} disabled={saving || index === 0} onClick={() => move(index, -1)}>
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button type="button" className={iconButton} aria-label={`Move ${item.upi_id} down`} disabled={saving || index === draft.length - 1} onClick={() => move(index, 1)}>
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                  <button type="button" className={`${iconButton} hover:text-rose-400`} aria-label={`Remove ${item.upi_id}`} disabled={saving} onClick={() => remove(index)}>
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
             </li>
           ))}
         </ol>
@@ -180,6 +251,11 @@ export default function DepositUpiList() {
             <Plus className="h-4 w-4" /> Add
           </button>
         </div>
+      )}
+      {newUpi.trim() && (
+        <p className="text-xs text-ink-muted" data-testid="new-upi-preview">
+          You're adding: <span className="break-all font-mono text-sm text-ink-strong">{newUpi.trim()}</span>
+        </p>
       )}
 
       {dirty && (
