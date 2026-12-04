@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useCallback, useRef, useState } from 'react';
 import ConfirmDialog from '@/components/admin/ConfirmDialog';
 import {
-  APPROVE_WITHDRAWAL_WARNING, CHANGE_UPI_CONFIRM_TEXT, MAKE_ADMIN_CONFIRM_TEXT, confirmationContent, type AdminConfirmation,
+  APPROVE_WITHDRAWAL_WARNING, CHANGE_UPI_CONFIRM_TEXT, MAKE_ADMIN_CONFIRM_TEXT, confirmationContent, depositUpisConfirmation,
+  type AdminConfirmation, type ConfirmationContent,
 } from '@/components/admin/confirmations';
 import { useDialogA11y } from '@/lib/useDialogA11y';
 import type { AdminUser } from '@/components/admin/UsersTab';
@@ -62,21 +63,37 @@ describe('admin confirmation content', () => {
     expect(content.danger).toBe(true);
   });
 
-  it('shows old and new merchant UPI IDs and requires typing CHANGE UPI', () => {
-    const content = confirmationContent({ kind: 'merchant_upi', oldValue: 'old@okaxis', newValue: 'new@okhdfc' });
-    expect(content.rows).toEqual([['Current', 'old@okaxis'], ['New', 'new@okhdfc']]);
+  it('lists the new UPI rotation, marks added and removed IDs, and requires CHANGE UPI when one is added', () => {
+    const content = depositUpisConfirmation(
+      [{ upi_id: 'old@okaxis', active: true }, { upi_id: 'keep@ybl', active: true }],
+      [{ upi_id: 'keep@ybl', active: false }, { upi_id: 'new@okhdfc', active: true }],
+    );
+    expect(content.rows).toEqual([
+      ['1.', 'keep@ybl · Off'],
+      ['2.', 'new@okhdfc · On · NEW'],
+      ['Removed', 'old@okaxis'],
+    ]);
     expect(content.requiredText).toBe(CHANGE_UPI_CONFIRM_TEXT);
+  });
+
+  it('does not ask for typed text when UPI IDs are only reordered or turned off', () => {
+    const content = depositUpisConfirmation(
+      [{ upi_id: 'a@ybl', active: true }, { upi_id: 'b@ybl', active: true }],
+      [{ upi_id: 'B@ybl', active: false }, { upi_id: 'a@ybl', active: true }],
+    );
+    expect(content.requiredText).toBeUndefined();
+    expect(content.danger).toBe(false);
   });
 });
 
-function Harness({ confirmation, onConfirm }: { confirmation: AdminConfirmation; onConfirm: () => void }) {
+function Harness({ confirmation, content, onConfirm }: { confirmation?: AdminConfirmation; content?: ConfirmationContent; onConfirm: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}>Open confirm</button>
       {open && (
         <ConfirmDialog
-          content={confirmationContent(confirmation)}
+          content={content ?? confirmationContent(confirmation!)}
           busy={false}
           onConfirm={onConfirm}
           onCancel={() => setOpen(false)}
@@ -89,9 +106,10 @@ function Harness({ confirmation, onConfirm }: { confirmation: AdminConfirmation;
 describe('ConfirmDialog', () => {
   it('blocks the action until the required text is typed', () => {
     const onConfirm = vi.fn();
-    render(<Harness confirmation={{ kind: 'merchant_upi', oldValue: 'old@okaxis', newValue: 'new@okhdfc' }} onConfirm={onConfirm} />);
+    const content = depositUpisConfirmation([{ upi_id: 'old@okaxis', active: true }], [{ upi_id: 'new@okhdfc', active: true }]);
+    render(<Harness content={content} onConfirm={onConfirm} />);
     fireEvent.click(screen.getByRole('button', { name: 'Open confirm' }));
-    const confirm = screen.getByRole('button', { name: 'Change UPI ID' });
+    const confirm = screen.getByRole('button', { name: 'Save UPI IDs' });
     expect(confirm).toBeDisabled();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'change upi' } });
     expect(confirm).toBeDisabled();

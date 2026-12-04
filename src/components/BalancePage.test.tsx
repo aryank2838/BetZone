@@ -20,7 +20,7 @@ afterEach(() => {
 
 function mockBackend(merchantUpiId: string | null) {
   supabaseMock.rpc.mockImplementation((name: string, args: { p_key?: string }) => {
-    if (name === 'get_app_setting' && args?.p_key === 'merchant_upi_id') {
+    if (name === 'get_my_deposit_upi') {
       return Promise.resolve({ data: merchantUpiId, error: null });
     }
     if (name === 'get_app_setting' && args?.p_key === 'merchant_name') {

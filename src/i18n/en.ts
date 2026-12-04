@@ -47,6 +47,7 @@ const en = {
   'errors.depositRequirement': "You need to add at least ₹{points} (and have it approved) before you can withdraw.",
   'errors.screenshotRequired': "Please upload a screenshot of your payment.",
   'errors.screenshotMissing': "We couldn't find your payment screenshot. Please add it again.",
+  'errors.upiNoLongerUsed': "This UPI ID is no longer in use. Refresh the page to see the current one. If you already paid to it, contact support.",
   'errors.duplicateReference': "This UTR number has already been used. Please check the UTR in your payment app, or contact support.",
   'countdown.open': 'Open now · closes in {time}',
   'countdown.closed': 'Opens at {time} IST',

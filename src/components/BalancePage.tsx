@@ -66,7 +66,8 @@ export default function BalancePage({ initialTab = 'add', onBalanceChanged, onOp
       const [bd, wallet, upi, mname, approvalNote] = await Promise.all([
         supabase.rpc('get_balance_breakdown'),
         supabase.rpc('get_wallet_status'),
-        supabase.rpc('get_app_setting', { p_key: 'merchant_upi_id' }),
+        // Each player gets the next UPI ID in the owner's rotation list.
+        supabase.rpc('get_my_deposit_upi'),
         supabase.rpc('get_app_setting', { p_key: 'merchant_name' }),
         supabase.rpc('get_app_setting', { p_key: 'approval_time_note' }),
       ]);

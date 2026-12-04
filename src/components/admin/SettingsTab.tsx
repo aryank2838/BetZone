@@ -2,12 +2,12 @@ import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 import { CheckCircle2, Settings as SettingsIcon, Trophy } from 'lucide-react';
 import { ListSkeleton } from '@/components/Skeleton';
 import { lastChangedText } from './settingsMeta';
+import DepositUpiList from './DepositUpiList';
 
 export type { AdminSettingRow } from './settingsMeta';
 import type { AdminSettingRow } from './settingsMeta';
 
 interface SettingsTabProps {
-  upiId: string;
   merchantName: string;
   approvalTimeNote: string;
   supportWhatsApp: string;
@@ -18,7 +18,6 @@ interface SettingsTabProps {
   saving: boolean;
   message: { kind: 'ok' | 'err'; text: string; raw?: string } | null;
   meta: Record<string, AdminSettingRow>;
-  onUpiIdChange: (value: string) => void;
   onMerchantNameChange: (value: string) => void;
   onApprovalTimeNoteChange: (value: string) => void;
   onSupportWhatsAppChange: (value: string) => void;
@@ -58,8 +57,8 @@ function SettingField({ settingKey, label, value, help, meta, saving, onChange, 
 
 export default function SettingsTab(props: SettingsTabProps) {
   const {
-    upiId, merchantName, approvalTimeNote, supportWhatsApp, supportEmail, maxUserRoundBalance, maxNumberLiability,
-    loading, saving, message, meta, onUpiIdChange, onMerchantNameChange,
+    merchantName, approvalTimeNote, supportWhatsApp, supportEmail, maxUserRoundBalance, maxNumberLiability,
+    loading, saving, message, meta, onMerchantNameChange,
     onApprovalTimeNoteChange, onSupportWhatsAppChange, onSupportEmailChange, onMaxUserRoundBalanceChange, onMaxNumberLiabilityChange, onSave,
   } = props;
   const shared = { meta, saving, onSave };
@@ -105,9 +104,7 @@ export default function SettingsTab(props: SettingsTabProps) {
           <ListSkeleton rows={3} />
         ) : (
           <>
-            <SettingField {...shared} settingKey="merchant_upi_id" label="Merchant UPI ID" value={upiId} onChange={onUpiIdChange}
-              help="This is the UPI ID users will pay when adding funds. Changing it asks for confirmation."
-              inputProps={{ placeholder: 'e.g. yourname@okaxis', autoComplete: 'off' }} />
+            <DepositUpiList />
             <SettingField {...shared} settingKey="merchant_name" label="Merchant Name" value={merchantName} onChange={onMerchantNameChange}
               help="Shown as the payee name in the UPI payment app." inputProps={{ placeholder: 'e.g. BetZone' }} />
             <SettingField {...shared} settingKey="approval_time_note" label="Expected approval note" value={approvalTimeNote} onChange={onApprovalTimeNoteChange}

@@ -53,6 +53,7 @@ const hi: Record<keyof typeof en, string> = {
   'errors.depositRequirement': 'पैसे निकालने से पहले कम से कम ₹{points} जोड़ने होंगे (और वे मंज़ूर होने चाहिए)।',
   'errors.screenshotRequired': 'कृपया अपने पेमेंट का स्क्रीनशॉट डालें।',
   'errors.screenshotMissing': 'आपके पेमेंट का स्क्रीनशॉट नहीं मिला। कृपया उसे फिर से डालें।',
+  'errors.upiNoLongerUsed': 'यह UPI ID अब इस्तेमाल में नहीं है। नई UPI ID देखने के लिए पेज रिफ्रेश करें। अगर आप इस पर पेमेंट कर चुके हैं, तो सपोर्ट से संपर्क करें।',
   'errors.duplicateReference': 'यह UTR नंबर पहले ही इस्तेमाल हो चुका है। अपने पेमेंट ऐप में UTR फिर से देखें, या सपोर्ट से संपर्क करें।',
   'countdown.open': 'अभी खुला है · {time} में बंद होगा',
   'countdown.closed': '{time} IST पर खुलेगा',

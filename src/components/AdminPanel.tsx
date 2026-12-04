@@ -307,7 +307,6 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
   const cancelConfirm = useCallback(() => setPendingConfirm(null), []);
 
   // Settings state
-  const [settingsUpiId, setSettingsUpiId] = useState('');
   const [settingsMerchantName, setSettingsMerchantName] = useState('');
   const [settingsApprovalTimeNote, setSettingsApprovalTimeNote] = useState('');
   const [settingsSupportWhatsApp, setSettingsSupportWhatsApp] = useState('');
@@ -332,7 +331,6 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
     for (const row of (data as AdminSettingRow[] | null) ?? []) byKey[row.key] = row;
     const value = (key: string, fallback = '') => (typeof byKey[key]?.value === 'string' ? byKey[key].value as string : fallback);
     setSettingsMeta(byKey);
-    setSettingsUpiId(value('merchant_upi_id'));
     setSettingsMerchantName(value('merchant_name'));
     setSettingsApprovalTimeNote(value('approval_time_note'));
     setSettingsSupportWhatsApp(value('support_whatsapp'));
@@ -373,11 +371,6 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
     }
     if (isLimit && !/^[1-9]\d*$/.test(value.trim())) {
       setSettingsMessage({ kind: 'err', text: `${label} must be a positive whole number.` });
-      return;
-    }
-    const savedUpi = typeof settingsMeta.merchant_upi_id?.value === 'string' ? settingsMeta.merchant_upi_id.value : '';
-    if (key === 'merchant_upi_id' && value.trim() !== savedUpi) {
-      setPendingConfirm({ kind: 'merchant_upi', oldValue: savedUpi, newValue: value.trim() });
       return;
     }
     await saveSetting(key, value);
@@ -721,7 +714,6 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
         case 'toggle_ban': await handleToggleBan(confirmation.user); break;
         case 'set_admin': await handleSetAdmin(confirmation.user, confirmation.isAdmin); break;
         case 'adjust': await applyAdjustment(confirmation.user, confirmation.target, confirmation.delta, confirmation.reason); break;
-        case 'merchant_upi': await saveSetting('merchant_upi_id', confirmation.newValue); break;
       }
     } finally {
       setConfirmBusy(false);
@@ -1073,7 +1065,6 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
         {/* Settings tab */}
         {tab === 'settings' && isOwner && (
           <SettingsTab
-            upiId={settingsUpiId}
             merchantName={settingsMerchantName}
             approvalTimeNote={settingsApprovalTimeNote}
             supportWhatsApp={settingsSupportWhatsApp}
@@ -1083,7 +1074,6 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
             loading={settingsLoading}
             saving={settingsSaving}
             message={settingsMessage}
-            onUpiIdChange={setSettingsUpiId}
             onMerchantNameChange={setSettingsMerchantName}
             onApprovalTimeNoteChange={setSettingsApprovalTimeNote}
             onSupportWhatsAppChange={setSettingsSupportWhatsApp}

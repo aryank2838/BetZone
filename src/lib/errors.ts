@@ -123,6 +123,9 @@ export function friendlyError(error: unknown): FriendlyError {
   if (message === 'we could not find your payment screenshot. please upload it again.') {
     return mappedError('errors.screenshotMissing', 'retry');
   }
+  if (message === 'this upi id is no longer in use.') {
+    return mappedError('errors.upiNoLongerUsed', 'help');
+  }
   if (message === 'this payment reference has already been used.') {
     return mappedError('errors.duplicateReference', 'help');
   }

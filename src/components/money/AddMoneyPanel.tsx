@@ -162,6 +162,8 @@ export default function AddMoneyPanel({
         p_amount: Number(amount),
         p_payment_ref: utr.trim(),
         p_screenshot_path: uploadedPath,
+        // The UPI ID shown on screen, so the request records where the player paid.
+        p_upi_id: merchantUpiId,
       });
       if (rpcError) throw rpcError;
       uploadedPath = null;

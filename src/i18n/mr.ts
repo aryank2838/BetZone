@@ -53,6 +53,7 @@ const mr: Record<keyof typeof en, string> = {
   'errors.depositRequirement': 'पैसे काढण्याआधी किमान ₹{points} जोडावे लागतील (आणि ते मंजूर झालेले असावेत).',
   'errors.screenshotRequired': 'कृपया तुमच्या पेमेंटचा स्क्रीनशॉट टाका.',
   'errors.screenshotMissing': 'तुमच्या पेमेंटचा स्क्रीनशॉट सापडला नाही. कृपया तो पुन्हा टाका.',
+  'errors.upiNoLongerUsed': 'हा UPI ID आता वापरात नाही. नवीन UPI ID पाहण्यासाठी पेज रिफ्रेश करा. तुम्ही यावर आधीच पेमेंट केले असल्यास, सपोर्टशी संपर्क करा.',
   'errors.duplicateReference': 'हा UTR नंबर आधीच वापरला गेला आहे. तुमच्या पेमेंट अ‍ॅपमध्ये UTR पुन्हा तपासा, किंवा सपोर्टशी संपर्क करा.',
   'countdown.open': 'आता सुरू आहे · {time} मध्ये बंद होईल',
   'countdown.closed': '{time} IST ला सुरू होईल',

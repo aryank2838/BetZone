@@ -7,8 +7,13 @@ export type AdminConfirmation =
   | { kind: 'approve_withdrawal'; request: WithdrawalRequest }
   | { kind: 'toggle_ban'; user: AdminUser }
   | { kind: 'set_admin'; user: AdminUser; isAdmin: boolean }
-  | { kind: 'adjust'; user: AdminUser; target: 'points' | 'wallet'; delta: number; reason: string }
-  | { kind: 'merchant_upi'; oldValue: string; newValue: string };
+  | { kind: 'adjust'; user: AdminUser; target: 'points' | 'wallet'; delta: number; reason: string };
+
+/** One entry of the deposit UPI rotation list. */
+export interface DepositUpi {
+  upi_id: string;
+  active: boolean;
+}
 
 export interface ConfirmationContent {
   title: string;
@@ -25,8 +30,34 @@ export const APPROVE_WITHDRAWAL_WARNING = 'Only approve after you have sent this
 
 /** Text typed to grant admin rights. */
 export const MAKE_ADMIN_CONFIRM_TEXT = 'ADMIN';
-/** Text typed to change the merchant UPI ID that receives deposits. */
+/** Text typed before a new UPI ID starts receiving deposits. */
 export const CHANGE_UPI_CONFIRM_TEXT = 'CHANGE UPI';
+
+const sameUpi = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * Shown before saving the deposit UPI rotation list. Adding an ID needs
+ * CHANGE UPI typed: a typo there sends players' money to the wrong account.
+ */
+export function depositUpisConfirmation(before: DepositUpi[], after: DepositUpi[]): ConfirmationContent {
+  const added = after.filter((item) => !before.some((old) => sameUpi(old.upi_id, item.upi_id)));
+  const removed = before.filter((old) => !after.some((item) => sameUpi(old.upi_id, item.upi_id)));
+  const rows: Array<[string, string]> = after.map((item, index) => [
+    `${index + 1}.`,
+    `${item.upi_id} · ${item.active ? 'On' : 'Off'}${added.includes(item) ? ' · NEW' : ''}`,
+  ]);
+  if (removed.length > 0) rows.push(['Removed', removed.map((item) => item.upi_id).join(', ')]);
+  return {
+    title: 'Save the deposit UPI IDs?',
+    rows,
+    warning: added.length > 0
+      ? 'Players will start paying to the new UPI ID. Double-check every character.'
+      : 'Players are shown the next active UPI ID in this order on their next deposit.',
+    confirmLabel: 'Save UPI IDs',
+    requiredText: added.length > 0 ? CHANGE_UPI_CONFIRM_TEXT : undefined,
+    danger: added.length > 0 || removed.length > 0,
+  };
+}
 
 const userLabel = (user: AdminUser) => `${user.display_name || 'Unnamed'}${user.email ? ` (${user.email})` : ''}`;
 const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
@@ -100,18 +131,6 @@ export function confirmationContent(confirmation: AdminConfirmation): Confirmati
         danger: delta < 0,
       };
     }
-    case 'merchant_upi':
-      return {
-        title: 'Change the merchant UPI ID?',
-        rows: [
-          ['Current', confirmation.oldValue || '(not set)'],
-          ['New', confirmation.newValue],
-        ],
-        warning: 'All new deposits will be paid to the new UPI ID. Double-check every character.',
-        confirmLabel: 'Change UPI ID',
-        requiredText: CHANGE_UPI_CONFIRM_TEXT,
-        danger: true,
-      };
     default:
       return { title: 'Confirm', rows: [], confirmLabel: 'Confirm', danger: false };
   }
