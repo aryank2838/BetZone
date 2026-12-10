@@ -1,4 +1,4 @@
-import { Gem, Moon, Store, Sun, Dices, type LucideIcon } from 'lucide-react';
+import { Crown, Gem, Moon, Store, Sun, Dices, type LucideIcon } from 'lucide-react';
 import type { Game } from '@/types';
 
 /** Each game's own colour and icon on the home screen, so players spot their game at a glance. */
@@ -16,7 +16,10 @@ const LOOKS: Record<Game, GameLook> = {
 };
 
 const FALLBACK: GameLook = { color: '#94a3b8', Icon: Dices };
+/** Daily Lottery wins in the winners ticker (ledger game 'lottery'). */
+const LOTTERY: GameLook = { color: '#f59e0b', Icon: Crown };
 
 export function gameLook(game: string): GameLook {
+  if (game === 'lottery') return LOTTERY;
   return LOOKS[game as Game] ?? FALLBACK;
 }

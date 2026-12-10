@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import {
   Loader2, Trophy, Users, Wallet, BarChart3, X, ListChecks, Settings, MoreHorizontal, LifeBuoy, FileText, Handshake, History,
+  Crown,
 } from 'lucide-react';
 import { BET_TYPES, GAME_LABELS, isValidPatti, pattiDigit, type BetType, type Game, type GameResult } from '@/types';
 import { useGameStatus } from '@/lib/useGameStatus';
@@ -18,6 +19,7 @@ import ReportsTab from '@/components/admin/ReportsTab';
 import ProfitReport from '@/components/admin/ProfitReport';
 import ActivityTab from '@/components/admin/ActivityTab';
 import SportsTab from '@/components/admin/SportsTab';
+import LotteryTab from '@/components/admin/LotteryTab';
 import PartnersTab from '@/components/admin/PartnersTab';
 import UserDetail from '@/components/admin/UserDetail';
 import { useDialogA11y } from '@/lib/useDialogA11y';
@@ -37,7 +39,7 @@ import { phaseState, type RoundResult } from '@/components/admin/resultPhase';
 import { formatClockTime } from '@/lib/countdown';
 import { currentResultRound } from '@/lib/adminOverview';
 
-export type AdminTab = 'results' | 'requests' | 'users' | 'selections' | 'stats' | 'settings' | 'support' | 'reports' | 'sports' | 'partners' | 'activity';
+export type AdminTab = 'results' | 'requests' | 'users' | 'selections' | 'stats' | 'settings' | 'support' | 'reports' | 'sports' | 'lottery' | 'partners' | 'activity';
 
 interface AdminPanelProps {
   onBack: () => void;
@@ -215,6 +217,7 @@ const MORE_TABS: Array<{ id: Tab; label: string; icon: typeof BarChart3 }> = [
   { id: 'reports', label: 'Reports', icon: FileText },
   { id: 'partners', label: 'Partners', icon: Handshake },
   { id: 'sports', label: 'Sports', icon: Trophy },
+  { id: 'lottery', label: 'Lottery', icon: Crown },
   { id: 'support', label: 'Support', icon: LifeBuoy },
   { id: 'activity', label: 'Activity', icon: History },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -1095,6 +1098,7 @@ export default function AdminPanel({ onBack, initialTab = 'requests', initialGam
         {tab === 'reports' && <ReportsTab />}
         {tab === 'activity' && isOwner && <ActivityTab />}
         {tab === 'sports' && isOwner && <SportsTab />}
+        {tab === 'lottery' && <LotteryTab canManage={isOwner} />}
         {tab === 'partners' && <PartnersTab canManage={isOwner} />}
       </main>
 

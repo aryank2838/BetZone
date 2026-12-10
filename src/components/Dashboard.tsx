@@ -18,6 +18,7 @@ import MoneyNotices from '@/components/MoneyNotices';
 import InstallBanner from '@/components/InstallBanner';
 import HelpButton from '@/components/HelpButton';
 import WinnersTicker from '@/components/WinnersTicker';
+import LotteryHomeCard from '@/components/LotteryHomeCard';
 import WinCelebration from '@/components/WinCelebration';
 import { findNewResults, readSeenResults, saveSeenResults } from '@/lib/resultReveal';
 import { useMoneyNotices, useNoticeText, type MoneyNotice } from '@/lib/useMoneyNotices';
@@ -45,6 +46,7 @@ const PlayLimitsPage = lazy(() => import('@/components/PlayLimitsPage'));
 const RulesPage = lazy(() => import('@/components/RulesPage'));
 const SettingsPage = lazy(() => import('@/components/SettingsPage'));
 const SportsPage = lazy(() => import('@/components/SportsPage'));
+const LotteryPage = lazy(() => import('@/components/LotteryPage'));
 const ResultsChartPage = lazy(() => import('@/components/ResultsChartPage'));
 const PartnerPage = lazy(() => import('@/components/PartnerPage'));
 
@@ -61,6 +63,7 @@ const TAB_FOR_VIEW: Partial<Record<NavView, TabView>> = {
   home: 'home',
   mybets: 'mybets',
   sports: 'sports',
+  lottery: 'home',
   balance: 'balance',
   wallet: 'balance',
   settings: 'settings',
@@ -171,6 +174,8 @@ function DashboardContent({ nav, navigate, goHome, adminTarget, openAdmin }: {
     page = <MyBetsPage onGames={() => goHome()} onSports={() => goTo('sports')} />;
   } else if (nav.view === 'sports' && user) {
     page = <SportsPage onAddFunds={() => goTo('balance')} onMyBets={() => { rememberMyBetsTab('sports'); goTo('mybets'); }} />;
+  } else if (nav.view === 'lottery' && user) {
+    page = <LotteryPage onBack={() => goHome()} onAddFunds={() => goTo('balance')} />;
   } else if ((nav.view === 'balance' || nav.view === 'wallet') && user) {
     page = (
       <BalancePage
@@ -370,6 +375,8 @@ function Home({ onNavigate, onOpenAdmin, notices, onDismissNotices, onOpenHistor
             </div>
           </dl>
         </section>
+
+        <LotteryHomeCard onOpen={() => onNavigate('lottery')} />
 
         <WinnersTicker />
 

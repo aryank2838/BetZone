@@ -148,3 +148,43 @@
 @media (prefers-reduced-motion: reduce) {
   .confetti-piece { display: none; }
 }
+
+/* Daily Lottery: glossy number balls, the jackpot glow and the draw reveal. */
+.lottery-ball {
+  background: radial-gradient(circle at 32% 28%, #fff7d6 0%, #fbbf24 38%, #d97706 78%, #92400e 100%);
+  box-shadow: inset -3px -4px 8px rgba(120, 53, 15, 0.45), 0 4px 10px rgba(217, 119, 6, 0.35);
+  color: #451a03;
+}
+.lottery-ball-picked {
+  background: radial-gradient(circle at 32% 28%, #ecfdf5 0%, #34d399 38%, #059669 78%, #064e3b 100%);
+  box-shadow: inset -3px -4px 8px rgba(6, 78, 59, 0.5), 0 0 0 3px rgba(52, 211, 153, 0.35);
+  color: #022c22;
+}
+@keyframes ballPop {
+  0% { transform: scale(0.4) rotate(-90deg); opacity: 0; }
+  70% { transform: scale(1.12) rotate(8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.lottery-ball-pop { animation: ballPop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+@keyframes jackpotGlow {
+  0%, 100% { text-shadow: 0 0 18px rgba(251, 191, 36, 0.35); }
+  50% { text-shadow: 0 0 32px rgba(251, 191, 36, 0.75); }
+}
+.lottery-jackpot { animation: jackpotGlow 2.4s ease-in-out infinite; }
+@keyframes lotterySweep {
+  from { transform: translateX(-120%) skewX(-20deg); }
+  to { transform: translateX(320%) skewX(-20deg); }
+}
+.lottery-sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+  animation: lotterySweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lottery-ball-pop, .lottery-jackpot { animation: none; }
+  .lottery-sweep::after { display: none; }
+}

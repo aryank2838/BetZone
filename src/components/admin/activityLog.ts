@@ -31,6 +31,7 @@ export const ACTIVITY_CATEGORIES: Array<{ id: string; label: string; actions: st
   { id: 'settings', label: 'Settings & UPI IDs', actions: ['set_setting', 'set_deposit_upis'] },
   { id: 'partners', label: 'Partners', actions: ['save_partner', 'pause_partner', 'remove_partner', 'assign_player_partner', 'partner_week_paid', 'save_partner_levels'] },
   { id: 'sports', label: 'Sports', actions: ['set_sport_settings', 'settle_sport_event', 'void_sport_event'] },
+  { id: 'lottery', label: 'Lottery', actions: ['set_lottery_settings', 'lottery_add_jackpot', 'void_lottery_draw'] },
   { id: 'support', label: 'Support', actions: ['close_support_ticket'] },
 ];
 
@@ -111,6 +112,11 @@ export function describeAction(row: ActivityRow): string {
     case 'set_sport_settings': return 'Changed sports settings';
     case 'settle_sport_event': return `Settled a sports match${text(m.winner) ? ` · winner: ${text(m.winner)}` : ''}`;
     case 'void_sport_event': return withReason('Cancelled a sports match and refunded bets', m.reason);
+    case 'set_lottery_settings': return 'enabled' in m && Object.keys(m).length === 1
+      ? (m.enabled ? 'Turned the lottery on' : 'Turned the lottery off')
+      : 'Changed lottery settings';
+    case 'lottery_add_jackpot': return `Added ${money(row.amount)} of house money to the lottery jackpot`;
+    case 'void_lottery_draw': return withReason(`Cancelled a lottery draw and refunded ${Number(m.refunded ?? 0)} tickets`, m.reason);
     case 'close_support_ticket': return 'Closed a support ticket';
     default: return row.action.replace(/_/g, ' ');
   }

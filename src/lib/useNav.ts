@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import type { Game } from '@/types';
 
-export type NavView = 'home' | 'sports' | 'wallet' | 'admin' | 'partner' | 'balance' | 'game' | 'charts' | 'mybets' | 'limits' | 'rules' | 'settings' | 'terms' | 'privacy' | 'contact';
+export type NavView = 'home' | 'sports' | 'lottery' | 'wallet' | 'admin' | 'partner' | 'balance' | 'game' | 'charts' | 'mybets' | 'limits' | 'rules' | 'settings' | 'terms' | 'privacy' | 'contact';
 
 interface NavState {
   view: NavView;
@@ -13,7 +13,7 @@ const SESSION_KEY = 'betzone_nav';
 function validNavState(value: unknown): value is NavState {
   if (!value || typeof value !== 'object') return false;
   const nav = value as Partial<NavState>;
-  const validViews: NavView[] = ['home', 'sports', 'wallet', 'admin', 'partner', 'balance', 'game', 'charts', 'mybets', 'limits', 'rules', 'settings', 'terms', 'privacy', 'contact'];
+  const validViews: NavView[] = ['home', 'sports', 'lottery', 'wallet', 'admin', 'partner', 'balance', 'game', 'charts', 'mybets', 'limits', 'rules', 'settings', 'terms', 'privacy', 'contact'];
   return validViews.includes(nav.view as NavView)
     // Game ids come from game_schedule; the server rejects unknown ones.
     && (nav.game === null || (typeof nav.game === 'string' && /^[a-z0-9_]{1,40}$/.test(nav.game)))
@@ -25,6 +25,7 @@ const OPEN_TARGETS: Record<string, NavView> = {
   money: 'balance',
   bets: 'mybets',
   sports: 'sports',
+  lottery: 'lottery',
   // Admin alerts; the admin panel opens on its Requests tab.
   'admin-requests': 'admin',
 };
