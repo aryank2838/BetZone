@@ -20,7 +20,11 @@ export type PushKind =
   // Automatic Matka results: reason is e.g. 'Kalyan open 500-5' (posted) or
   // 'Kalyan open: the two sites show different results' (needs the admin).
   | 'admin_result_auto'
-  | 'admin_result_check';
+  | 'admin_result_check'
+  // Daily Lottery. lottery_closing: amount = jackpot now. lottery_result:
+  // reason = the drawn numbers, sent only to ticket holders who won nothing.
+  | 'lottery_closing'
+  | 'lottery_result';
 
 export type PushLanguage = 'en' | 'hi' | 'mr';
 
@@ -90,6 +94,12 @@ const TEXT: Record<PushLanguage, Record<PushKind, Template>> = {
     },
     admin_result_auto: { title: 'Result posted automatically ✅', body: 'A result was posted.', bodyWithReason: '{reason} posted and paid. Tap to check.' },
     admin_result_check: { title: 'Result needs you', body: 'Post the result by hand.', bodyWithReason: '{reason}. Post it by hand in Results.' },
+    lottery_closing: { title: 'Lottery jackpot ₹{amount} 👑', body: 'Tickets close in 1 hour. Pick your 3 numbers now.' },
+    lottery_result: {
+      title: 'Lottery numbers are out',
+      body: 'Open BetZone to check your tickets.',
+      bodyWithReason: "Today's numbers: {reason}. No win this time. Open BetZone to see your tickets.",
+    },
   },
   hi: {
     deposit_approved: { title: 'पैसे जुड़ गए', body: '₹{amount} आपके BetZone बैलेंस में जुड़ गए हैं।' },
@@ -137,6 +147,12 @@ const TEXT: Record<PushLanguage, Record<PushKind, Template>> = {
     },
     admin_result_auto: { title: 'रिज़ल्ट अपने आप डल गया ✅', body: 'एक रिज़ल्ट डल गया।', bodyWithReason: '{reason} डल गया और पेमेंट हो गया। देखने के लिए टैप करें।' },
     admin_result_check: { title: 'रिज़ल्ट आपको डालना है', body: 'रिज़ल्ट खुद डालें।', bodyWithReason: '{reason}। Results में खुद डालें।' },
+    lottery_closing: { title: 'लॉटरी जैकपॉट ₹{amount} 👑', body: 'टिकट 1 घंटे में बंद होंगे। अभी अपने 3 नंबर चुनें।' },
+    lottery_result: {
+      title: 'लॉटरी के नंबर आ गए',
+      body: 'अपने टिकट देखने के लिए BetZone खोलें।',
+      bodyWithReason: 'आज के नंबर: {reason}। इस बार जीत नहीं हुई। अपने टिकट देखने के लिए BetZone खोलें।',
+    },
   },
   mr: {
     deposit_approved: { title: 'पैसे जोडले गेले', body: '₹{amount} तुमच्या BetZone बॅलन्समध्ये जोडले गेले आहेत.' },
@@ -184,6 +200,12 @@ const TEXT: Record<PushLanguage, Record<PushKind, Template>> = {
     },
     admin_result_auto: { title: 'रिझल्ट आपोआप टाकला ✅', body: 'एक रिझल्ट टाकला.', bodyWithReason: '{reason} टाकला आणि पेमेंट झाले. पाहण्यासाठी टॅप करा.' },
     admin_result_check: { title: 'रिझल्ट तुम्हाला टाकायचा आहे', body: 'रिझल्ट स्वतः टाका.', bodyWithReason: '{reason}. Results मध्ये स्वतः टाका.' },
+    lottery_closing: { title: 'लॉटरी जॅकपॉट ₹{amount} 👑', body: 'तिकिटे 1 तासात बंद होतील. आत्ताच तुमचे 3 नंबर निवडा.' },
+    lottery_result: {
+      title: 'लॉटरीचे नंबर आले',
+      body: 'तुमची तिकिटे पाहण्यासाठी BetZone उघडा.',
+      bodyWithReason: 'आजचे नंबर: {reason}. या वेळी जिंकले नाही. तुमची तिकिटे पाहण्यासाठी BetZone उघडा.',
+    },
   },
 };
 
@@ -202,6 +224,8 @@ const URLS: Record<PushKind, string> = {
   admin_daily_summary: '/?open=admin-requests',
   admin_result_auto: '/?open=admin-requests',
   admin_result_check: '/?open=admin-requests',
+  lottery_closing: '/?open=lottery',
+  lottery_result: '/?open=lottery',
 };
 
 /** How long a push service keeps trying to deliver, by kind. */
@@ -209,6 +233,9 @@ export function ttlSeconds(kind: PushKind): number {
   // A match reminder is useless after kick-off; a "still waiting" reminder is
   // replaced by the next one 30 minutes later.
   if (kind === 'match_starting' || kind === 'admin_waiting' || kind === 'admin_test') return 30 * 60;
+  // Useless once ticket sales close, about an hour after it is sent.
+  if (kind === 'lottery_closing') return 55 * 60;
+  if (kind === 'lottery_result') return 6 * 60 * 60;
   if (kind === 'winnings' || kind === 'admin_deposit' || kind === 'admin_withdrawal' || kind === 'admin_daily_summary') return 6 * 60 * 60;
   return 24 * 60 * 60;
 }
@@ -273,7 +300,7 @@ export function buildMessage(kind: PushKind, amount: number, reason: string | nu
   if (kind === 'admin_deposit' || kind === 'admin_withdrawal') tag = `${kind}:${trimmedReason}:${amount}`;
   // One notification per result, so several results do not replace each other.
   if ((kind === 'admin_result_auto' || kind === 'admin_result_check') && trimmedReason) tag = `${kind}:${trimmedReason}`;
-  return { title: template.title, body, url: URLS[kind], tag };
+  return { title: fill(template.title, values), body, url: URLS[kind], tag };
 }
 
 /**

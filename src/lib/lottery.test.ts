@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countMatches, matchOdds, numbersFromSeed, oneIn, quickPick, ticketKey, togglePick, verifyDraw } from './lottery';
+import { countMatches, matchOdds, numbersFromSeed, oneIn, quickPick, shareNumbers, ticketKey, togglePick, verifyDraw } from './lottery';
 
 async function sha256Hex(text: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -60,5 +60,12 @@ describe('fair draw check', () => {
     expect(await verifyDraw({ ...base, numbers: other })).toBe(false);
     expect(await verifyDraw({ ...base, seed_hash: '0'.repeat(64) })).toBe(false);
     expect(await verifyDraw({ ...base, seed: null })).toBe(false);
+  });
+});
+
+describe('shareNumbers', () => {
+  it('lists up to 3 tickets and counts the rest', () => {
+    expect(shareNumbers([[4, 12, 27]])).toBe('4-12-27');
+    expect(shareNumbers([[1, 2, 3], [4, 5, 6], [7, 8, 9], [10, 11, 12], [13, 14, 15]])).toBe('1-2-3, 4-5-6, 7-8-9 +2');
   });
 });

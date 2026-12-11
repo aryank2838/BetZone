@@ -713,7 +713,7 @@ const en = {
   'authErr.tooMany': 'Too many attempts. Wait a moment and try again.',
   'authErr.network': 'Network problem. Check your connection and try again.',
   'push.title': 'Notifications',
-  'push.body': 'Get a notification when money is added, a withdrawal is sent, or you win.',
+  'push.body': 'Get a notification when money is added, a withdrawal is sent, you win, or lottery tickets are about to close.',
   'push.turnOn': 'Turn on notifications',
   'push.turnOff': 'Turn off',
   'push.on': 'Notifications are on for this device.',
@@ -725,6 +725,7 @@ const en = {
   'push.disabled': 'Notifications turned off.',
   'push.promptDeposit': 'Get a notification as soon as your money is added?',
   'push.promptWithdraw': 'Get a notification as soon as your withdrawal is sent?',
+  'push.promptLottery': 'Get a reminder before tickets close, and the numbers right after the draw?',
   'partner.title': 'Partner dashboard',
   'partner.subtitle': 'Your share: {percent}% of net profit',
   'partner.homeCard': 'Partner dashboard',
@@ -799,7 +800,6 @@ const en = {
   'lottery.how2': 'Every day at {time} three numbers are drawn automatically.',
   'lottery.how3': 'Get all 3 numbers right to share the jackpot. Get 2 right to share the second prize.',
   'lottery.how4': 'No jackpot winner? The jackpot rolls over and keeps growing.',
-  'lottery.odds': 'Chances per ticket: jackpot 1 in {jackpot}, second prize 1 in {second}.',
   'lottery.fairTitle': 'Fair draw',
   'lottery.fairBody': 'Before sales close we show a sealed code for the draw. After the draw the code is opened, so anyone can check the numbers were fixed in advance and never changed.',
   'lottery.sealedCode': 'Sealed code',
@@ -819,6 +819,8 @@ const en = {
   'lottery.noDraw': 'The next draw opens soon.',
   'lottery.duplicate': 'You already added this ticket.',
   'lottery.mustWinShort': 'Must-win',
+  'lottery.shareNumbers': 'Share my numbers',
+  'lottery.shareText': 'My Daily Lottery numbers: {numbers}. The jackpot is {jackpot}! Pick yours on BetZone: {link}',
 } as const;
 
 export default en;

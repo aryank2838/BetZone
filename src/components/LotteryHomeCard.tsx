@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronRight, Clock, Crown, Flame } from 'lucide-react';
+import { ChevronRight, Clock, Crown, Flame, Sparkles } from 'lucide-react';
 import { getLottery } from '@/lib/lotteryApi';
 import { useVisibleInterval } from '@/lib/useVisibleInterval';
 import { formatCountdown } from '@/lib/countdown';
@@ -54,6 +54,11 @@ export default function LotteryHomeCard({ onOpen }: { onOpen: () => void }) {
       </span>
       <span className="mt-2 block text-xs text-amber-100/70">{t('lottery.jackpotNow')}</span>
       <span className="lottery-jackpot block text-4xl font-black tracking-tight text-amber-300 tabular-nums">₹{formatNumber(jackpot)}</span>
+      {data && data.rollover_streak > 0 && !current.must_win && (
+        <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
+          <Sparkles className="h-3 w-3" aria-hidden="true" /> {interpolate(t('lottery.rolledOver'), { count: String(data.rollover_streak) })}
+        </span>
+      )}
       <span className="mt-3 flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs text-amber-100/80">
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />

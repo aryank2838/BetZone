@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Ban, Coins, Crown, RefreshCw, Save } from 'lucide-react';
+import { Ban, Bell, BellOff, Coins, Crown, RefreshCw, Save } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { friendlyError, rawErrorMessage } from '@/lib/errors';
 import type { LotteryDraw } from '@/lib/lottery';
@@ -13,6 +13,8 @@ import { useToast } from '@/components/ui/toastContext';
 
 interface LotterySettings {
   enabled: boolean;
+  /** "Tickets close in 1 hour" notification. Missing until the 20261211 migration is applied. */
+  reminders?: boolean;
   ticket_price: number;
   house_percent: number;
   second_percent: number;
@@ -137,6 +139,30 @@ export default function LotteryTab({ canManage }: { canManage: boolean }) {
           >
             {settings.enabled ? 'Turn off (no new draws)' : 'Turn on the lottery'}
           </Button>
+        )}
+        {settings.reminders !== undefined && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-slate-800 bg-slate-950/50 p-3">
+            <div className="min-w-0 text-sm">
+              <p className="flex items-center gap-2 font-medium text-slate-200">
+                {settings.reminders ? <Bell className="h-4 w-4 text-emerald-300" /> : <BellOff className="h-4 w-4 text-slate-500" />}
+                Closing reminder: {settings.reminders ? 'on' : 'off'}
+              </p>
+              <p className="text-xs text-slate-500">
+                1 hour before sales close, players who bet in the last 30 days and have not bought a ticket yet get a notification with the jackpot.
+                Players on a break or self-exclusion never get it.
+              </p>
+            </div>
+            {canManage && (
+              <Button
+                variant="secondary"
+                loading={busy === 'reminders'}
+                onClick={() => void run('reminders', () => supabase.rpc('admin_set_lottery_settings', { p_settings: { reminders: !settings.reminders } }),
+                  settings.reminders ? 'Closing reminder turned off.' : 'Closing reminder turned on.')}
+              >
+                {settings.reminders ? 'Turn off' : 'Turn on'}
+              </Button>
+            )}
+          </div>
         )}
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <div><dt className="text-xs text-slate-500">Draws so far</dt><dd className="font-semibold text-white">{totals.draws}</dd></div>

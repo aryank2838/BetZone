@@ -719,7 +719,7 @@ const hi: Record<keyof typeof en, string> = {
   'authErr.tooMany': 'बहुत बार कोशिश हो गई। थोड़ा रुककर फिर से कोशिश करें।',
   'authErr.network': 'इंटरनेट में दिक्कत है। कनेक्शन देखें और फिर से कोशिश करें।',
   'push.title': 'नोटिफ़िकेशन',
-  'push.body': 'पैसे जुड़ने, निकासी भेजे जाने या जीतने पर तुरंत नोटिफ़िकेशन पाएँ।',
+  'push.body': 'पैसे जुड़ने, निकासी भेजे जाने, जीतने या लॉटरी टिकट बंद होने से पहले तुरंत नोटिफ़िकेशन पाएँ।',
   'push.turnOn': 'नोटिफ़िकेशन चालू करें',
   'push.turnOff': 'बंद करें',
   'push.on': 'इस फ़ोन पर नोटिफ़िकेशन चालू हैं।',
@@ -731,6 +731,7 @@ const hi: Record<keyof typeof en, string> = {
   'push.disabled': 'नोटिफ़िकेशन बंद हो गए।',
   'push.promptDeposit': 'पैसे जुड़ते ही नोटिफ़िकेशन चाहिए?',
   'push.promptWithdraw': 'निकासी भेजते ही नोटिफ़िकेशन चाहिए?',
+  'push.promptLottery': 'टिकट बंद होने से पहले याद दिलाएँ, और ड्रॉ के तुरंत बाद नंबर बताएँ?',
   'partner.title': 'पार्टनर डैशबोर्ड',
   'partner.subtitle': 'आपका हिस्सा: नेट प्रॉफ़िट का {percent}%',
   'partner.homeCard': 'पार्टनर डैशबोर्ड',
@@ -805,7 +806,6 @@ const hi: Record<keyof typeof en, string> = {
   'lottery.how2': 'हर दिन {time} बजे अपने-आप तीन नंबर निकाले जाते हैं।',
   'lottery.how3': 'तीनों नंबर सही: जैकपॉट में हिस्सा। 2 नंबर सही: दूसरे इनाम में हिस्सा।',
   'lottery.how4': 'कोई जैकपॉट विजेता नहीं? जैकपॉट अगले ड्रॉ में जुड़कर बढ़ता रहता है।',
-  'lottery.odds': 'हर टिकट पर मौका: जैकपॉट 1/{jackpot}, दूसरा इनाम 1/{second}।',
   'lottery.fairTitle': 'ईमानदार ड्रॉ',
   'lottery.fairBody': 'बिक्री बंद होने से पहले हम ड्रॉ का एक सील्ड कोड दिखाते हैं। ड्रॉ के बाद कोड खोला जाता है, ताकि कोई भी जाँच सके कि नंबर पहले से तय थे और बदले नहीं गए।',
   'lottery.sealedCode': 'सील्ड कोड',
@@ -825,6 +825,8 @@ const hi: Record<keyof typeof en, string> = {
   'lottery.noDraw': 'अगला ड्रॉ जल्द खुलेगा।',
   'lottery.duplicate': 'यह टिकट आप पहले ही जोड़ चुके हैं।',
   'lottery.mustWinShort': 'मस्ट-विन',
+  'lottery.shareNumbers': 'मेरे नंबर शेयर करें',
+  'lottery.shareText': 'डेली लॉटरी में मेरे नंबर: {numbers}। जैकपॉट {jackpot} है! BetZone पर अपने नंबर चुनें: {link}',
 };
 
 export default hi;

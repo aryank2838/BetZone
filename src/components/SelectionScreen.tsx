@@ -14,6 +14,7 @@ import { useDialogA11y } from '@/lib/useDialogA11y';
 import CountdownAnnouncement from '@/components/CountdownAnnouncement';
 import ResultNumbers from '@/components/ResultNumbers';
 import PageHeader from '@/components/ui/PageHeader';
+import LotteryJackpotStrip from '@/components/lottery/LotteryJackpotStrip';
 import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
 import { Card, SectionTitle } from '@/components/ui/Card';
@@ -30,6 +31,8 @@ interface SelectionScreenProps {
   onBack: () => void;
   onPointsChanged: () => void;
   onAddFunds: () => void;
+  /** Opens the Daily Lottery from the jackpot strip. Without it the strip is hidden. */
+  onOpenLottery?: () => void;
 }
 
 type Tab = BetType;
@@ -55,7 +58,7 @@ const TAB_ACTIVE: Record<'emerald' | 'cyan' | 'amber', string> = {
 
 const INPUT = 'rounded-control border border-surface-strong bg-surface-raised px-3 py-2.5 text-base text-ink-strong focus:border-brand-400 focus:outline-none';
 
-export default function SelectionScreen({ game, onBack, onPointsChanged, onAddFunds }: SelectionScreenProps) {
+export default function SelectionScreen({ game, onBack, onPointsChanged, onAddFunds, onOpenLottery }: SelectionScreenProps) {
   const { formatNumber, formatDate } = useFormat();
   const { profile } = useAuth();
   const { language, t } = useT();
@@ -687,6 +690,8 @@ export default function SelectionScreen({ game, onBack, onPointsChanged, onAddFu
             </ul>
           </section>
         )}
+
+        {onOpenLottery && <LotteryJackpotStrip onOpen={onOpenLottery} />}
       </main>
 
       {/* Sticky bet slip: always visible while picks are waiting. */}

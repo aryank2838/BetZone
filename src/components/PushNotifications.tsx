@@ -63,12 +63,18 @@ export function PushNotificationsCard() {
   );
 }
 
+const PROMPT_TEXT = {
+  deposit: 'push.promptDeposit',
+  withdraw: 'push.promptWithdraw',
+  lottery: 'push.promptLottery',
+} as const satisfies Record<string, TranslationKey>;
+
 /**
- * Short offer shown right after a deposit or withdrawal request, when the
+ * Short offer shown right after a deposit or withdrawal request, or on the lottery page, when the
  * player is most likely to want it. Hidden if notifications are already on
  * or cannot be turned on from here.
  */
-export function PushPrompt({ context }: { context: 'deposit' | 'withdraw' }) {
+export function PushPrompt({ context }: { context: 'deposit' | 'withdraw' | 'lottery' }) {
   const { t, language } = useT();
   const toast = useToast();
   const { state, busy, enable } = usePushNotifications(language);
@@ -88,7 +94,7 @@ export function PushPrompt({ context }: { context: 'deposit' | 'withdraw' }) {
     <div role="status" className="flex flex-wrap items-center gap-3 rounded-card border border-cyan-900 bg-cyan-950/40 px-4 py-3">
       <Bell className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
       <p className="min-w-0 flex-1 text-sm text-cyan-100">
-        {t(context === 'deposit' ? 'push.promptDeposit' : 'push.promptWithdraw')}
+        {t(PROMPT_TEXT[context])}
       </p>
       <Button variant="secondary" loading={busy} disabled={busy} onClick={() => void turnOn()}>
         {t('push.turnOn')}

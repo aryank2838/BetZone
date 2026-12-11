@@ -145,6 +145,7 @@ function DashboardContent({ nav, navigate, goHome, adminTarget, openAdmin }: {
           onBack={() => goHome()}
           onPointsChanged={refreshProfile}
           onAddFunds={() => goTo('balance')}
+          onOpenLottery={() => goTo('lottery')}
         />
       </Suspense>
     );
@@ -171,7 +172,7 @@ function DashboardContent({ nav, navigate, goHome, adminTarget, openAdmin }: {
   }
 
   if (nav.view === 'mybets' && user) {
-    page = <MyBetsPage onGames={() => goHome()} onSports={() => goTo('sports')} />;
+    page = <MyBetsPage onGames={() => goHome()} onSports={() => goTo('sports')} onLottery={() => goTo('lottery')} />;
   } else if (nav.view === 'sports' && user) {
     page = <SportsPage onAddFunds={() => goTo('balance')} onMyBets={() => { rememberMyBetsTab('sports'); goTo('mybets'); }} />;
   } else if (nav.view === 'lottery' && user) {

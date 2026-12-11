@@ -719,7 +719,7 @@ const mr: Record<keyof typeof en, string> = {
   'authErr.tooMany': 'खूप वेळा प्रयत्न झाले. थोडे थांबून पुन्हा प्रयत्न करा.',
   'authErr.network': 'इंटरनेटमध्ये अडचण आहे. कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.',
   'push.title': 'नोटिफिकेशन',
-  'push.body': 'पैसे जोडले गेले, पैसे पाठवले गेले किंवा तुम्ही जिंकलात की लगेच नोटिफिकेशन मिळवा.',
+  'push.body': 'पैसे जोडले गेले, पैसे पाठवले गेले, तुम्ही जिंकलात किंवा लॉटरीची तिकिटे बंद होणार असतील तेव्हा लगेच नोटिफिकेशन मिळवा.',
   'push.turnOn': 'नोटिफिकेशन सुरू करा',
   'push.turnOff': 'बंद करा',
   'push.on': 'या फोनवर नोटिफिकेशन सुरू आहेत.',
@@ -731,6 +731,7 @@ const mr: Record<keyof typeof en, string> = {
   'push.disabled': 'नोटिफिकेशन बंद झाले.',
   'push.promptDeposit': 'पैसे जोडले जाताच नोटिफिकेशन हवे आहे का?',
   'push.promptWithdraw': 'पैसे पाठवले जाताच नोटिफिकेशन हवे आहे का?',
+  'push.promptLottery': 'तिकिटे बंद होण्याआधी आठवण, आणि ड्रॉनंतर लगेच नंबर हवे आहेत का?',
   'partner.title': 'पार्टनर डॅशबोर्ड',
   'partner.subtitle': 'तुमचा हिस्सा: नेट प्रॉफिटच्या {percent}%',
   'partner.homeCard': 'पार्टनर डॅशबोर्ड',
@@ -805,7 +806,6 @@ const mr: Record<keyof typeof en, string> = {
   'lottery.how2': 'दररोज {time} वाजता आपोआप तीन नंबर काढले जातात.',
   'lottery.how3': 'तिन्ही नंबर बरोबर: जॅकपॉटमध्ये वाटा. 2 नंबर बरोबर: दुसऱ्या बक्षिसात वाटा.',
   'lottery.how4': 'जॅकपॉट विजेता नाही? जॅकपॉट पुढच्या ड्रॉमध्ये जाऊन वाढत राहतो.',
-  'lottery.odds': 'प्रत्येक तिकिटावर संधी: जॅकपॉट 1/{jackpot}, दुसरे बक्षीस 1/{second}.',
   'lottery.fairTitle': 'प्रामाणिक ड्रॉ',
   'lottery.fairBody': 'विक्री बंद होण्याआधी आम्ही ड्रॉचा एक सील्ड कोड दाखवतो. ड्रॉनंतर कोड उघडला जातो, म्हणजे कोणीही तपासू शकतो की नंबर आधीच ठरले होते आणि बदलले नाहीत.',
   'lottery.sealedCode': 'सील्ड कोड',
@@ -825,6 +825,8 @@ const mr: Record<keyof typeof en, string> = {
   'lottery.noDraw': 'पुढचा ड्रॉ लवकरच सुरू होईल.',
   'lottery.duplicate': 'हे तिकीट तुम्ही आधीच जोडले आहे.',
   'lottery.mustWinShort': 'मस्ट-विन',
+  'lottery.shareNumbers': 'माझे नंबर शेअर करा',
+  'lottery.shareText': 'डेली लॉटरीमधील माझे नंबर: {numbers}. जॅकपॉट {jackpot} आहे! BetZone वर तुमचे नंबर निवडा: {link}',
 };
 
 export default mr;

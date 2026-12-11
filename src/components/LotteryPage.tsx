@@ -8,10 +8,16 @@ import { friendlyError, rawErrorMessage } from '@/lib/errors';
 import { useVisibleInterval } from '@/lib/useVisibleInterval';
 import { formatCountdown } from '@/lib/countdown';
 import {
-  MAX_NUMBER, PICK_COUNT, countMatches, matchOdds, oneIn, quickPick, ticketKey, togglePick, verifyDraw,
+  MAX_NUMBER, PICK_COUNT, countMatches, quickPick, shareNumbers, ticketKey, togglePick, verifyDraw,
   type LotteryDraw, type LotteryResponse,
 } from '@/lib/lottery';
 import PageHeader from '@/components/ui/PageHeader';
+import WinnersTicker from '@/components/WinnersTicker';
+import ShareButton from '@/components/ShareButton';
+import { PushPrompt } from '@/components/PushNotifications';
+import { useMyReferral } from '@/components/ReferralCard';
+import { referralLink } from '@/lib/referral';
+import { authRedirectUrl } from '@/lib/authRedirect';
 import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
 import { Card, SectionTitle } from '@/components/ui/Card';
@@ -37,6 +43,7 @@ export default function LotteryPage({ onBack, onAddFunds }: { onBack: () => void
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [revealId, setRevealId] = useState<string | null>(null);
   const skew = useRef(0);
+  const referral = useMyReferral();
 
   const money = (value: number | null | undefined) => `₹${formatNumber(value ?? 0)}`;
   const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
@@ -182,6 +189,10 @@ export default function LotteryPage({ onBack, onAddFunds }: { onBack: () => void
           </section>
         )}
 
+        {current && selling && <PushPrompt context="lottery" />}
+
+        <WinnersTicker />
+
         {latest && <DrawResult draw={latest} reveal={revealId === latest.id} title={t('lottery.lastDraw')} day={day} money={money} />}
 
         {current && selling && (
@@ -273,7 +284,22 @@ export default function LotteryPage({ onBack, onAddFunds }: { onBack: () => void
 
         {current && mine > 0 && (
           <Card>
-            <SectionTitle icon={<Ticket className="h-3.5 w-3.5" />}>{interpolate(t('lottery.myTickets'), { count: String(mine) })}</SectionTitle>
+            <SectionTitle
+              icon={<Ticket className="h-3.5 w-3.5" />}
+              action={(
+                <ShareButton
+                  label={t('lottery.shareNumbers')}
+                  text={interpolate(t('lottery.shareText'), {
+                    numbers: shareNumbers(current.my_tickets.map((ticket) => ticket.numbers)),
+                    jackpot: money(current.jackpot),
+                    link: referral ? referralLink(referral.code) : authRedirectUrl(),
+                  })}
+                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3.5 text-[13px] font-semibold normal-case tracking-normal text-emerald-200 hover:bg-emerald-500/20"
+                />
+              )}
+            >
+              {interpolate(t('lottery.myTickets'), { count: String(mine) })}
+            </SectionTitle>
             <ul className="grid gap-2 sm:grid-cols-2">
               {current.my_tickets.map((ticket) => (
                 <li key={ticket.id} className="flex gap-1.5 rounded-control border border-surface-border bg-surface-raised/50 px-3 py-2">
@@ -293,7 +319,6 @@ export default function LotteryPage({ onBack, onAddFunds }: { onBack: () => void
               <li>{t('lottery.how3')}</li>
               <li>{t('lottery.how4')}</li>
             </ol>
-            <p className="text-xs text-ink-muted">{interpolate(t('lottery.odds'), { jackpot: formatNumber(oneIn(matchOdds(3))), second: formatNumber(oneIn(matchOdds(2))) })}</p>
             <div className="mt-3 rounded-control border border-surface-border bg-surface-raised/40 p-3">
               <p className="flex items-center gap-1.5 font-semibold text-ink-strong"><ShieldCheck className="h-4 w-4 text-brand-400" aria-hidden="true" />{t('lottery.fairTitle')}</p>
               <p className="mt-1 text-xs text-ink-muted">{t('lottery.fairBody')}</p>

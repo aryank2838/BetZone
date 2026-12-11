@@ -51,6 +51,12 @@ export interface LotteryResponse {
   recent: LotteryDraw[];
 }
 
+/** "4-12-27, 3-9-30 +2" for a share message: at most 3 tickets, so a big order does not flood it. */
+export function shareNumbers(tickets: number[][]): string {
+  const shown = tickets.slice(0, 3).map((numbers) => numbers.join('-')).join(', ');
+  return tickets.length > 3 ? `${shown} +${tickets.length - 3}` : shown;
+}
+
 /** A fresh random pick of 3 different numbers, sorted. */
 export function quickPick(random: () => number = Math.random): number[] {
   const picked = new Set<number>();

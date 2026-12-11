@@ -18,6 +18,7 @@ import { roundNet, settledStake } from '@/lib/betRounds';
 import { readMyBetsTab, rememberMyBetsTab, type MyBetsTab } from '@/lib/myBetsTab';
 import type { MySportBetTotals } from '@/lib/sportsPool';
 import MySportBets from '@/components/sports/MySportBets';
+import LotteryJackpotStrip from '@/components/lottery/LotteryJackpotStrip';
 
 interface BetPick {
   number: string;
@@ -38,6 +39,8 @@ interface BetRoundRow {
 interface MyBetsPageProps {
   onGames: () => void;
   onSports: () => void;
+  /** Opens the Daily Lottery from the jackpot strip. Without it the strip is hidden. */
+  onLottery?: () => void;
 }
 
 const PAGE_SIZE = 30;
@@ -53,7 +56,7 @@ function isBetRoundRow(value: unknown): value is BetRoundRow {
     && typeof row.pending_stake === 'number';
 }
 
-export default function MyBetsPage({ onGames, onSports }: MyBetsPageProps) {
+export default function MyBetsPage({ onGames, onSports, onLottery }: MyBetsPageProps) {
   const { t } = useT();
   const { formatNumber } = useFormat();
   const [remembered] = useState(readMyBetsTab);
@@ -116,6 +119,8 @@ export default function MyBetsPage({ onGames, onSports }: MyBetsPageProps) {
         {tab === 'sports'
           ? <MySportBets onSports={onSports} />
           : <GameBets onGames={onGames} onLoaded={setGamesEmpty} />}
+
+        {onLottery && <LotteryJackpotStrip onOpen={onLottery} />}
       </main>
     </div>
   );

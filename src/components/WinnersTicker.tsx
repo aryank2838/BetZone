@@ -54,7 +54,7 @@ export default function WinnersTicker() {
     <li key={`${winner.won_at}-${index}`} className="flex shrink-0 items-center gap-2 whitespace-nowrap pr-6 text-sm">
       <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: gameLook(winner.game).color }} aria-hidden="true" />
       <span className="font-semibold text-ink-strong">{winner.player}</span>
-      <span className="text-ink-muted">{interpolate(t('winners.wonOn'), { game: winner.game_label })}</span>
+      <span className="text-ink-muted">{interpolate(t('winners.wonOn'), { game: winner.game === 'lottery' ? t('lottery.title') : winner.game_label })}</span>
       <span className="font-extrabold tabular-nums text-amber-300">₹{formatNumber(winner.amount)}</span>
       <span className="text-xs text-ink-muted">· {timeAgo(winner.won_at, nowMs, locale)}</span>
     </li>

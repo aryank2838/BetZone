@@ -90,6 +90,18 @@ describe('push messages', () => {
     expect(buildMessage('admin_result_check', 0, null, 'hi').title).toBe('रिज़ल्ट आपको डालना है');
   });
 
+  it('reminds about the lottery jackpot and sends the numbers to players who did not win', () => {
+    const closing = buildMessage('lottery_closing', 125000, null, 'en');
+    expect(closing.title).toBe('Lottery jackpot ₹1,25,000 👑');
+    expect(closing.body).toBe('Tickets close in 1 hour. Pick your 3 numbers now.');
+    expect(closing.url).toBe('/?open=lottery');
+    const result = buildMessage('lottery_result', 0, '4 · 12 · 27', 'en');
+    expect(result.body).toBe("Today's numbers: 4 · 12 · 27. No win this time. Open BetZone to see your tickets.");
+    expect(result.url).toBe('/?open=lottery');
+    expect(buildMessage('lottery_result', 0, '4 · 12 · 27', 'mr').title).toBe('लॉटरीचे नंबर आले');
+    expect(ttlSeconds('lottery_closing')).toBeLessThan(60 * 60);
+  });
+
   it('expires reminders sooner than money and request alerts', () => {
     expect(ttlSeconds('admin_waiting')).toBe(30 * 60);
     expect(ttlSeconds('match_starting')).toBe(30 * 60);
