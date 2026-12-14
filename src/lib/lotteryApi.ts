@@ -29,11 +29,23 @@ export async function getLottery(): Promise<LotteryResponse> {
   return data as LotteryResponse;
 }
 
-export async function buyLotteryTickets(drawId: string, tickets: number[][]): Promise<{ draw: LotteryDraw }> {
+export async function buyLotteryTickets(drawId: string, tickets: number[][], requestId: string): Promise<{ draw: LotteryDraw }> {
   if (import.meta.env.DEV && isLotteryPreview()) {
     return (await import('@/lib/lotteryPreview')).previewBuy(tickets);
   }
-  const { data, error } = await supabase.rpc('buy_lottery_tickets', { p_draw_id: drawId, p_tickets: tickets });
+  const { data, error } = await supabase.rpc('buy_lottery_tickets', {
+    p_draw_id: drawId,
+    p_tickets: tickets,
+    p_request_id: requestId,
+  });
   if (error) throw error;
   return data as { draw: LotteryDraw };
+}
+
+export async function getLotteryPurchase(requestId: string): Promise<
+  { status: 'completed'; result: { draw: LotteryDraw } } | { status: 'not_found' }
+> {
+  const { data, error } = await supabase.rpc('get_lottery_purchase', { p_request_id: requestId });
+  if (error) throw error;
+  return data as { status: 'completed'; result: { draw: LotteryDraw } } | { status: 'not_found' };
 }

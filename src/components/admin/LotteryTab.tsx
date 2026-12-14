@@ -86,15 +86,21 @@ export default function LotteryTab({ canManage }: { canManage: boolean }) {
   const run = async (key: string, call: () => PromiseLike<{ error: unknown }>, done: string) => {
     setBusy(key);
     setError(null);
-    const { error: rpcError } = await call();
-    setBusy(null);
-    if (rpcError) {
-      setError({ text: friendlyError(rpcError).message, raw: rawErrorMessage(rpcError) });
+    try {
+      const { error: rpcError } = await call();
+      if (rpcError) {
+        setError({ text: friendlyError(rpcError).message, raw: rawErrorMessage(rpcError) });
+        return false;
+      }
+      toast.show(done, 'success');
+      await load();
+      return true;
+    } catch (caught) {
+      setError({ text: friendlyError(caught).message, raw: rawErrorMessage(caught) });
       return false;
+    } finally {
+      setBusy(null);
     }
-    toast.show(done, 'success');
-    await load();
-    return true;
   };
 
   if (loading && !data) return <ListSkeleton />;
@@ -135,7 +141,9 @@ export default function LotteryTab({ canManage }: { canManage: boolean }) {
             variant={settings.enabled ? 'danger' : 'admin'}
             loading={busy === 'toggle'}
             onClick={() => void run('toggle', () => supabase.rpc('admin_set_lottery_settings', { p_settings: { enabled: !settings.enabled } }),
-              settings.enabled ? 'Lottery turned off. The draw already selling still runs.' : 'Lottery turned on. Tickets are on sale.')}
+              settings.enabled
+                ? 'Lottery turned off for future draws. The current draw stays open for tickets until its scheduled close.'
+                : 'Lottery turned on. Tickets are on sale.')}
           >
             {settings.enabled ? 'Turn off (no new draws)' : 'Turn on the lottery'}
           </Button>

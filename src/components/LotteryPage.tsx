@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Ball } from '@/components/lottery/LotteryBits';
 import { useCountUp } from '@/lib/useCountUp';
 import { CheckCircle2, Clock, Crown, Flame, Lock, Plus, ShieldCheck, Shuffle, Sparkles, Ticket, Trash2, Users, X } from 'lucide-react';
-import { buyLotteryTickets, getLottery, isLotteryPreview } from '@/lib/lotteryApi';
+import { buyLotteryTickets, getLottery, getLotteryPurchase, isLotteryPreview } from '@/lib/lotteryApi';
 import { useAuth } from '@/lib/auth';
 import { friendlyError, rawErrorMessage } from '@/lib/errors';
 import { useVisibleInterval } from '@/lib/useVisibleInterval';
@@ -27,11 +27,41 @@ import { interpolate, useT } from '@/i18n/useT';
 import { useFormat } from '@/i18n/useFormat';
 
 const SEEN_KEY = 'betzone_lottery_seen_draw';
+const PENDING_PURCHASE_KEY = 'betzone_lottery_pending_purchase';
+
+interface PendingLotteryPurchase {
+  userId: string;
+  drawId: string;
+  requestId: string;
+  tickets: number[][];
+}
+
+function readPendingLotteryPurchase(): PendingLotteryPurchase | null {
+  try {
+    const raw = sessionStorage.getItem(PENDING_PURCHASE_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<PendingLotteryPurchase>;
+    if (
+      typeof value.userId !== 'string'
+      || typeof value.drawId !== 'string'
+      || typeof value.requestId !== 'string'
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.requestId)
+      || !Array.isArray(value.tickets)
+      || value.tickets.length < 1
+      || !value.tickets.every((ticket) => Array.isArray(ticket)
+        && ticket.length === PICK_COUNT
+        && ticket.every((number) => Number.isInteger(number) && number >= 1 && number <= MAX_NUMBER))
+    ) return null;
+    return value as PendingLotteryPurchase;
+  } catch {
+    return null;
+  }
+}
 
 export default function LotteryPage({ onBack, onAddFunds }: { onBack: () => void; onAddFunds: () => void }) {
   const { t, locale } = useT();
   const { formatNumber } = useFormat();
-  const { profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const toast = useToast();
   const [data, setData] = useState<LotteryResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,7 +69,11 @@ export default function LotteryPage({ onBack, onAddFunds }: { onBack: () => void
   const [picks, setPicks] = useState<number[]>([]);
   const [cart, setCart] = useState<number[][]>([]);
   const [buying, setBuying] = useState(false);
-  const [buyError, setBuyError] = useState<{ text: string; addFunds: boolean } | null>(null);
+  const [buyError, setBuyError] = useState<{ text: string; raw?: string; addFunds: boolean } | null>(null);
+  const [pendingPurchase, setPendingPurchase] = useState<PendingLotteryPurchase | null>(readPendingLotteryPurchase);
+  const pendingPurchaseRef = useRef(pendingPurchase);
+  const pendingPurchaseCheckStarted = useRef(false);
+  const [purchaseUncertain, setPurchaseUncertain] = useState(Boolean(pendingPurchase));
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [revealId, setRevealId] = useState<string | null>(null);
   const skew = useRef(0);
@@ -77,6 +111,7 @@ export default function LotteryPage({ onBack, onAddFunds }: { onBack: () => void
   useVisibleInterval(() => setNowMs(Date.now() + skew.current), 1000);
 
   const current = data?.current ?? null;
+  const hasLotteryData = data !== null;
   const closesMs = current ? Date.parse(current.closes_at) : 0;
   const drawMs = current ? Date.parse(current.draw_at) : 0;
   const selling = Boolean(current && current.state === 'open' && nowMs < closesMs);
@@ -89,42 +124,146 @@ export default function LotteryPage({ onBack, onAddFunds }: { onBack: () => void
   const mine = current?.my_tickets.length ?? 0;
   const left = Math.max(0, (data?.max_tickets ?? 0) - mine - cart.length);
   const balance = (profile?.points ?? 0) + (profile?.wallet ?? 0);
+  const cartTotal = cart.length * price;
+  const canAffordCart = balance >= cartTotal;
+  const playBalanceAfter = Math.max(0, (profile?.points ?? 0) - cartTotal);
+  const walletBalanceAfter = Math.max(0, (profile?.wallet ?? 0) - Math.max(0, cartTotal - (profile?.points ?? 0)));
+
+  const savePendingPurchase = useCallback((purchase: PendingLotteryPurchase | null) => {
+    pendingPurchaseRef.current = purchase;
+    setPendingPurchase(purchase);
+    try {
+      if (purchase) sessionStorage.setItem(PENDING_PURCHASE_KEY, JSON.stringify(purchase));
+      else sessionStorage.removeItem(PENDING_PURCHASE_KEY);
+    } catch {
+      // The request remains retry-safe for this page session if storage is unavailable.
+    }
+  }, []);
+
+  const finishPurchase = useCallback(async (count: number) => {
+    savePendingPurchase(null);
+    setPurchaseUncertain(false);
+    setBuyError(null);
+    setCart([]);
+    toast.show(interpolate(t('lottery.bought'), { count: String(count) }), 'success');
+    await Promise.all([load(), refreshProfile()]);
+  }, [load, refreshProfile, savePendingPurchase, t, toast]);
+
+  const submitPurchase = async (purchase: PendingLotteryPurchase) => {
+    setBuying(true);
+    setBuyError(null);
+    let confirmed = false;
+    try {
+      await buyLotteryTickets(purchase.drawId, purchase.tickets, purchase.requestId);
+      confirmed = true;
+    } catch (err) {
+      const friendly = friendlyError(err);
+      if (!(import.meta.env.DEV && isLotteryPreview())) {
+        try {
+          const status = await getLotteryPurchase(purchase.requestId);
+          if (status.status === 'completed') {
+            confirmed = true;
+          } else if (friendly.key === 'errors.network' || friendly.key === 'errors.generic') {
+            savePendingPurchase(purchase);
+            setPurchaseUncertain(true);
+            setBuyError({ text: t('lottery.purchaseUnconfirmed'), addFunds: false });
+          } else {
+            savePendingPurchase(null);
+            setPurchaseUncertain(false);
+            setBuyError({ text: friendly.message, addFunds: friendly.action === 'add_funds' });
+          }
+        } catch (statusError) {
+          savePendingPurchase(purchase);
+          setPurchaseUncertain(true);
+          setBuyError({
+            text: t('lottery.purchaseCheckFailed'),
+            raw: rawErrorMessage(statusError),
+            addFunds: false,
+          });
+        }
+      } else {
+        setBuyError({ text: friendly.message, addFunds: friendly.action === 'add_funds' });
+      }
+    } finally {
+      setBuying(false);
+    }
+    if (confirmed) await finishPurchase(purchase.tickets.length);
+  };
+
+  useEffect(() => {
+    const purchase = pendingPurchaseRef.current;
+    if (!purchase || !hasLotteryData || pendingPurchaseCheckStarted.current) return;
+    pendingPurchaseCheckStarted.current = true;
+    if (!user || purchase.userId !== user.id) {
+      savePendingPurchase(null);
+      setPurchaseUncertain(false);
+      return;
+    }
+
+    void (async () => {
+      try {
+        const status = await getLotteryPurchase(purchase.requestId);
+        if (status.status === 'completed') {
+          await finishPurchase(purchase.tickets.length);
+          return;
+        }
+        if (current?.id === purchase.drawId && current.state === 'open') {
+          setCart(purchase.tickets);
+        }
+        setPurchaseUncertain(true);
+        setBuyError({ text: t('lottery.purchaseUnconfirmed'), addFunds: false });
+      } catch (statusError) {
+        if (current?.id === purchase.drawId && current.state === 'open') {
+          setCart(purchase.tickets);
+        }
+        setPurchaseUncertain(true);
+        setBuyError({
+          text: t('lottery.purchaseCheckFailed'),
+          raw: rawErrorMessage(statusError),
+          addFunds: false,
+        });
+      }
+    })();
+  }, [current?.id, current?.state, finishPurchase, hasLotteryData, savePendingPurchase, t, user]);
 
   const addToCart = (numbers: number[]) => {
-    if (left <= 0) return false;
+    if (left <= 0 || purchaseUncertain) return false;
     if (cart.some((ticket) => ticketKey(ticket) === ticketKey(numbers))) {
       toast.show(t('lottery.duplicate'), 'info');
       return false;
     }
+    savePendingPurchase(null);
     setCart((list) => [...list, numbers]);
     return true;
   };
   const addPicked = () => { if (picks.length === PICK_COUNT && addToCart(picks)) setPicks([]); };
   const addQuick = (count: number) => {
+    if (purchaseUncertain) return;
     const fresh: number[][] = [];
     const taken = new Set(cart.map(ticketKey));
     for (let tries = 0; fresh.length < Math.min(count, left) && tries < 200; tries += 1) {
       const ticket = quickPick();
       if (!taken.has(ticketKey(ticket))) { taken.add(ticketKey(ticket)); fresh.push(ticket); }
     }
+    if (fresh.length > 0) savePendingPurchase(null);
     setCart((list) => [...list, ...fresh]);
   };
 
   const buy = async () => {
-    if (!current || cart.length === 0) return;
-    setBuying(true);
-    setBuyError(null);
-    try {
-      await buyLotteryTickets(current.id, cart);
-      toast.show(interpolate(t('lottery.bought'), { count: String(cart.length) }), 'success');
-      setCart([]);
-      await Promise.all([load(), refreshProfile()]);
-    } catch (err) {
-      const friendly = friendlyError(err);
-      setBuyError({ text: friendly.message, addFunds: friendly.action === 'add_funds' });
-    } finally {
-      setBuying(false);
-    }
+    if (!current || cart.length === 0 || !canAffordCart) return;
+    const previous = pendingPurchaseRef.current;
+    const sameRequest = previous
+      && previous.userId === user?.id
+      && previous.drawId === current.id
+      && JSON.stringify(previous.tickets) === JSON.stringify(cart);
+    const purchase = sameRequest ? previous : {
+      userId: user?.id ?? '',
+      drawId: current.id,
+      requestId: crypto.randomUUID(),
+      tickets: cart,
+    };
+    if (!(import.meta.env.DEV && isLotteryPreview())) savePendingPurchase(purchase);
+    await submitPurchase(purchase);
   };
 
   const latest = data?.recent[0] ?? null;
@@ -135,6 +274,17 @@ export default function LotteryPage({ onBack, onAddFunds }: { onBack: () => void
       <main className="mx-auto max-w-2xl space-y-5 px-4 py-5 sm:px-5">
         {import.meta.env.DEV && isLotteryPreview() && <Alert tone="warning">Preview with fake data on this computer only. Nothing is saved or charged. Leave it with ?lottery-preview=0</Alert>}
         {error && <Alert details={error.raw} onRetry={() => void load()}>{error.text}</Alert>}
+        {data && pendingPurchase && (!current || current.id !== pendingPurchase.drawId || !selling) && (
+          <Alert
+            details={buyError?.raw}
+            onRetry={() => void submitPurchase(pendingPurchase)}
+          >
+            {buyError?.text ?? t('lottery.purchaseUnconfirmed')}
+          </Alert>
+        )}
+        {buyError && cart.length === 0 && !pendingPurchase && (
+          <Alert details={buyError.raw}>{buyError.text}</Alert>
+        )}
         {loading && !data && <ListSkeleton />}
 
         {data && !current && (
@@ -195,6 +345,27 @@ export default function LotteryPage({ onBack, onAddFunds }: { onBack: () => void
 
         {latest && <DrawResult draw={latest} reveal={revealId === latest.id} title={t('lottery.lastDraw')} day={day} money={money} />}
 
+        {current && (
+          <Card className="space-y-2 text-sm text-ink-soft">
+            <SectionTitle>{t('lottery.howTitle')}</SectionTitle>
+            <ol className="list-decimal space-y-1.5 pl-5">
+              <li>{interpolate(t('lottery.how1'), { price: money(price) })}</li>
+              <li>{interpolate(t('lottery.how2'), { time: clock(current.draw_at) })}</li>
+              <li>{t('lottery.how3')}</li>
+              <li>{t('lottery.how4')}</li>
+            </ol>
+            <p className="rounded-control border border-surface-border bg-surface-raised/40 p-3 text-xs text-ink-muted">
+              {t('money.balanceExplainer')}
+            </p>
+            <div className="mt-3 rounded-control border border-surface-border bg-surface-raised/40 p-3">
+              <p className="flex items-center gap-1.5 font-semibold text-ink-strong"><ShieldCheck className="h-4 w-4 text-brand-400" aria-hidden="true" />{t('lottery.fairTitle')}</p>
+              <p className="mt-1 text-xs text-ink-muted">{t('lottery.fairBody')}</p>
+              <p className="mt-2 text-[11px] text-ink-muted">{t('lottery.sealedCode')}:</p>
+              <p className="break-all font-mono text-[11px] text-ink-soft">{current.seed_hash}</p>
+            </div>
+          </Card>
+        )}
+
         {current && selling && (
           <Card className="space-y-4">
             <div className="flex items-start justify-between gap-3">
@@ -232,14 +403,14 @@ export default function LotteryPage({ onBack, onAddFunds }: { onBack: () => void
             <div className="grid grid-cols-3 gap-2">
               <Button variant="secondary" icon={<Shuffle className="h-4 w-4" />} onClick={() => setPicks(quickPick())}>{t('lottery.quickPick')}</Button>
               <Button variant="ghost" icon={<X className="h-4 w-4" />} disabled={picks.length === 0} onClick={() => setPicks([])}>{t('lottery.clear')}</Button>
-              <Button icon={<Plus className="h-4 w-4" />} disabled={picks.length !== PICK_COUNT || left <= 0} onClick={addPicked}>{t('lottery.addTicket')}</Button>
+              <Button icon={<Plus className="h-4 w-4" />} disabled={picks.length !== PICK_COUNT || left <= 0 || purchaseUncertain} onClick={addPicked}>{t('lottery.addTicket')}</Button>
             </div>
             <div className="flex flex-wrap gap-2">
               {[1, 5, 10].map((count) => (
                 <button
                   key={count}
                   type="button"
-                  disabled={left <= 0}
+                  disabled={left <= 0 || purchaseUncertain}
                   onClick={() => addQuick(count)}
                   className="min-h-[36px] rounded-full border border-amber-500/40 bg-amber-500/10 px-3.5 text-[13px] font-semibold text-amber-200 hover:bg-amber-500/20 disabled:opacity-40"
                 >
@@ -257,23 +428,62 @@ export default function LotteryPage({ onBack, onAddFunds }: { onBack: () => void
                       <span className="flex gap-1.5">{ticket.map((n) => <Ball key={n} n={n} size="sm" />)}</span>
                       <span className="flex items-center gap-2">
                         <span className="text-sm text-ink-muted">{money(price)}</span>
-                        <button type="button" aria-label={t('lottery.clear')} onClick={() => setCart((list) => list.filter((_, i) => i !== index))} className="tap-target rounded-control text-ink-muted hover:text-rose-300">
+                        <button
+                          type="button"
+                          aria-label={t('lottery.clear')}
+                          disabled={purchaseUncertain}
+                          onClick={() => {
+                            savePendingPurchase(null);
+                            setCart((list) => list.filter((_, i) => i !== index));
+                          }}
+                          className="tap-target rounded-control text-ink-muted hover:text-rose-300 disabled:opacity-40"
+                        >
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </span>
                     </li>
                   ))}
                 </ul>
+                <dl aria-live="polite" className="space-y-1 rounded-control bg-surface-page/60 px-3 py-2 text-sm">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-ink-muted">{t('lottery.checkoutTickets')}</dt>
+                    <dd className="text-right text-ink-strong">
+                      {interpolate(t(cart.length === 1 ? 'lottery.checkoutOne' : 'lottery.checkoutMany'), {
+                        count: String(cart.length),
+                        price: money(price),
+                      })}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 font-semibold">
+                    <dt className="text-ink-muted">{t('lottery.checkoutTotal')}</dt>
+                    <dd className="text-ink-strong">{money(cartTotal)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3 border-t border-surface-border pt-1">
+                    <dt className="text-ink-muted">
+                      {purchaseUncertain
+                        ? t('lottery.purchaseUnconfirmed')
+                        : canAffordCart ? t('lottery.balanceAfterPurchase') : t('dashboard.totalBalance')}
+                    </dt>
+                    <dd className={canAffordCart || purchaseUncertain ? 'text-ink-strong' : 'text-rose-300'}>
+                      {purchaseUncertain
+                        ? t('lottery.purchaseRetrySafe')
+                        : canAffordCart
+                          ? `${t('lottery.playBalanceAfter')}: ${money(playBalanceAfter)} · ${t('lottery.withdrawableAfter')}: ${money(walletBalanceAfter)}`
+                          : interpolate(t('lottery.checkoutShortfall'), { amount: money(cartTotal - balance) })}
+                    </dd>
+                  </div>
+                </dl>
                 {buyError && (
-                  <Alert>
+                  <Alert details={buyError.raw}>
                     {buyError.text}
                     {buyError.addFunds && <Button variant="secondary" className="mt-2" onClick={onAddFunds}>{t('dashboard.addFunds')}</Button>}
                   </Alert>
                 )}
-                <Button size="lg" fullWidth loading={buying} onClick={() => void buy()} className="bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 hover:from-amber-400 hover:to-orange-400">
-                  {interpolate(t(cart.length === 1 ? 'lottery.buyOne' : 'lottery.buy'), { count: String(cart.length), amount: money(cart.length * price) })}
+                <Button size="lg" fullWidth loading={buying} disabled={!canAffordCart && !purchaseUncertain} onClick={() => void buy()} className="bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 hover:from-amber-400 hover:to-orange-400">
+                  {purchaseUncertain
+                    ? interpolate(t('lottery.retryPurchase'), { amount: money(cartTotal) })
+                    : interpolate(t(cart.length === 1 ? 'lottery.buyOne' : 'lottery.buy'), { count: String(cart.length), amount: money(cartTotal) })}
                 </Button>
-                <p className="text-center text-xs text-ink-muted">{t('dashboard.totalBalance')}: {money(balance)}</p>
               </div>
             )}
             <p className="text-xs text-ink-muted">
@@ -307,24 +517,6 @@ export default function LotteryPage({ onBack, onAddFunds }: { onBack: () => void
                 </li>
               ))}
             </ul>
-          </Card>
-        )}
-
-        {current && (
-          <Card className="space-y-2 text-sm text-ink-soft">
-            <SectionTitle>{t('lottery.howTitle')}</SectionTitle>
-            <ol className="list-decimal space-y-1.5 pl-5">
-              <li>{interpolate(t('lottery.how1'), { price: money(price) })}</li>
-              <li>{interpolate(t('lottery.how2'), { time: clock(current.draw_at) })}</li>
-              <li>{t('lottery.how3')}</li>
-              <li>{t('lottery.how4')}</li>
-            </ol>
-            <div className="mt-3 rounded-control border border-surface-border bg-surface-raised/40 p-3">
-              <p className="flex items-center gap-1.5 font-semibold text-ink-strong"><ShieldCheck className="h-4 w-4 text-brand-400" aria-hidden="true" />{t('lottery.fairTitle')}</p>
-              <p className="mt-1 text-xs text-ink-muted">{t('lottery.fairBody')}</p>
-              <p className="mt-2 text-[11px] text-ink-muted">{t('lottery.sealedCode')}:</p>
-              <p className="break-all font-mono text-[11px] text-ink-soft">{current.seed_hash}</p>
-            </div>
           </Card>
         )}
 
